@@ -48,10 +48,13 @@ Uninstall from Settings → Apps → *OnAir A2A Load Sheet Bridge* (removes the
 exe, the EFB package and the EXE.xml entry). Bridge log:
 `%LOCALAPPDATA%\OnAirLoadSheet\bridge.log`.
 
-Requirements at run time: MSFS 2024 with an A2A Comanche 250 or Aerostar 600
-installed; OnAir Company + its Companion running on the same PC (the bridge
-reads the Companion's loopback WebSocket `127.0.0.1:11010` using the token in
+Requirements at run time: **Steam (PC) version** of MSFS 2024 (the Microsoft
+Store / Xbox Game Pass PC version is untested — coming soon) with an A2A
+Comanche 250 or Aerostar 600 installed; OnAir Company + its Companion running
+on the same PC (the bridge reads the Companion's loopback WebSocket
+`127.0.0.1:11010` using the token in
 `%APPDATA%\onair-companion\minimap-panel-token.txt`). SimBrief is optional.
+The bridge from source needs Node 20+; the installed exe embeds Node.
 
 ## Supported aircraft
 
