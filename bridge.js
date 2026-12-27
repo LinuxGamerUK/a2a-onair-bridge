@@ -671,6 +671,10 @@ const server = http.createServer((req, res) => {
   }
   res.writeHead(404); res.end('not found');
 });
+server.on('error', (e) => {
+  if (e && e.code === 'EADDRINUSE') { console.log(`[bridge] port ${PORT} already in use — a bridge is already running; exiting`); process.exit(0); }
+  console.error('[bridge] server error:', e && e.stack || e);
+});
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[bridge] dashboard http://127.0.0.1:${PORT}/  (state /api/state)`);
 });
