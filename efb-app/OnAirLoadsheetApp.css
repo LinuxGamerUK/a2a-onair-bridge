@@ -93,6 +93,10 @@
   margin-left: 0.8vh;
 }
 
+.efb-view.OnAirLoadsheetApp .ls-grid {
+  display: grid;
+  gap: 0.8vh;
+}
 .efb-view.OnAirLoadsheetApp .ls-g4,
 .efb-view.OnAirLoadsheetApp .ls-g5 {
   display: grid;

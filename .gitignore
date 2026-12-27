@@ -1,6 +1,10 @@
 node_modules/
 efb-app/node_modules/
 efb-app/dist/
+.exe-build/
+dist-exe/
+dist-release/
+installer/stage/
 *.log
 *.tgz
 state*.json

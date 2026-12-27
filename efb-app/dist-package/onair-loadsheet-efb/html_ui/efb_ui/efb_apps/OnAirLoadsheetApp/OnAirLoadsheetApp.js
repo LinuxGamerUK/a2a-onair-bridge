@@ -3497,7 +3497,7 @@
     const P = o.payload;
     const rec = d.recommended;
     const fuel = d.fuel;
-    const com = st.comanche || {};
+    const prof = d.profile || {};
     const pills = [];
     pills.push(pill("SimConnect " + (s.connected ? "on" : "off"), s.connected ? "ok" : "bad"));
     pills.push(pill("OnAir " + (o.connected ? "live" : "offline"), o.connected ? "ok" : "bad"));
@@ -3508,33 +3508,25 @@
     const issues = (d.issues || []).map((i) => `<div class="ls-issue">${esc(i.text)}</div>`).join("");
     if (rec && fuel && fuel.split) {
       const f = fuel.split;
-      const src = fuel.source === "simbrief" ? "SimBrief OFP block fuel" : fuel.source === "estimate" ? "estimate " + (fuel.estimate ? fuel.estimate.distanceNm + " NM + " + com.reserveMin + " min" : "") : "";
+      const fcells = f.cells || [];
+      const pcells = rec.cells || [];
+      const src = fuel.source === "simbrief" ? "SimBrief OFP block fuel" : fuel.source === "estimate" ? "estimate " + (fuel.estimate ? fuel.estimate.distanceNm + " NM + " + (prof.reserveMin != null ? prof.reserveMin : 30) + " min" : "") : "";
       let fp = o.flightPlan || {};
       const route = (fp.departure && fp.departure.icao ? fp.departure.icao : "?") + " \u2192 " + (fp.destination && fp.destination.icao ? fp.destination.icao : "?");
       body += `<div class="ls-route">${esc(route)} <span class="ls-dim">\xB7 ${esc(s.title || "")}</span></div>`;
       body += `<div class="ls-sec">FUEL \u2014 enter in the A2A tablet <span class="ls-tag">${esc(src)}</span></div>`;
-      body += `<div class="ls-g4">
-      <div class="ls-cell"><div class="ls-lbl">LEFT TIP</div><div class="ls-val">${fmt(f.leftTip, 1)}<span>gal</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">LEFT WING</div><div class="ls-val">${fmt(f.leftWing, 1)}<span>gal</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">RIGHT WING</div><div class="ls-val">${fmt(f.rightWing, 1)}<span>gal</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">RIGHT TIP</div><div class="ls-val">${fmt(f.rightTip, 1)}<span>gal</span></div></div>
-    </div>`;
+      body += `<div class="ls-grid" style="grid-template-columns:repeat(${Math.max(1, fcells.length)},1fr)">` + fcells.map((c) => `<div class="ls-cell"><div class="ls-lbl">${esc(String(c.label))}</div><div class="ls-val">${fmt(c.gal, 1)}<span>gal</span></div></div>`).join("") + `</div>`;
       body += `<div class="ls-line">total <b>${fmt(f.total, 1)} gal</b>${fuel.source !== "simbrief" ? " \xB7 no matching SimBrief OFP: this is a \u201Cenough for the leg\u201D estimate \u2014 OnAir's own fuel field / W&amp;B helper has the exact planned figure" : ""}</div>`;
       body += `<div class="ls-sec">PAYLOAD \u2014 enter in the A2A tablet <span class="ls-tag">${fmt(rec.sumLbs, 0)} lb</span></div>`;
-      body += `<div class="ls-g5">
-      <div class="ls-cell"><div class="ls-lbl">PILOT</div><div class="ls-val">${fmt(rec.seats.pilot, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">CO-PILOT</div><div class="ls-val">${fmt(rec.seats.copilot, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">REAR L</div><div class="ls-val">${fmt(rec.seats.rearL, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">REAR R</div><div class="ls-val">${fmt(rec.seats.rearR, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">BAGGAGE</div><div class="ls-val">${fmt(rec.baggageLbs, 0)}<span>lb</span></div></div>
-    </div>`;
-      body += `<div class="ls-line">controllable target <b>${fmt(rec.targetLbs, 0)} lb</b> = OnAir due ${fmt(P.dueLbs, 0)} \u2212 hidden stations ${fmt(d.controllable ? d.controllable.hiddenLbs : 0, 0)} lb (oil, tip tanks\u2026)${rec.people.unseatedPeople ? " \xB7 <b>\u26A0 " + rec.people.unseatedPeople + " pax don't fit 4 seats</b>" : ""}</div>`;
-      if (rec.overCapacity) body += `<div class="ls-issue">That load doesn't fit the comfortable tablet limits (baggage ${com.baggageMaxLbs || 200} lb / seat ${com.seatMaxLbs || 250} lb). Check the distribution + CG on the tablet.</div>`;
+      body += `<div class="ls-grid" style="grid-template-columns:repeat(${Math.max(1, pcells.length)},1fr)">` + pcells.map((c) => `<div class="ls-cell"><div class="ls-lbl">${esc(String(c.label))}</div><div class="ls-val">${fmt(c.lbs, 0)}<span>lb</span></div></div>`).join("") + `</div>`;
+      body += `<div class="ls-line">controllable target <b>${fmt(rec.targetLbs, 0)} lb</b> = OnAir due ${fmt(P.dueLbs, 0)} \u2212 hidden stations ${fmt(d.controllable ? d.controllable.hiddenLbs : 0, 0)} lb (oil, tanks\u2026)${rec.people.unseatedPeople ? " \xB7 <b>\u26A0 " + rec.people.unseatedPeople + " pax don't fit " + rec.people.seats + " seats</b>" : ""}</div>`;
+      if (rec.overCapacity) body += `<div class="ls-issue">That load doesn't fit the comfortable tablet limits (baggage ${prof.baggageMaxLbs != null ? prof.baggageMaxLbs : 200} lb / seat ${prof.seatMaxLbs != null ? prof.seatMaxLbs : 250} lb). Check the distribution + CG on the tablet.</div>`;
       if (issues) body += issues;
       const ok = P && P.ok;
       body += `<div class="ls-check ${ok ? "ls-ok" : "ls-bad"}">
       <div class="ls-check-main">${ok ? "\u2713" : "\u2717"} OnAir sees <b>${fmt(P.simLbs, 0)} lb</b> of <b>${fmt(P.dueLbs, 0)} lb</b> due ${ok ? "\u2014 within tolerance" : "\u2014 not matching yet"}</div>
       ${P && typeof P.simLbs === "number" && typeof P.dueLbs === "number" ? `<div class="ls-line">difference ${P.simLbs - P.dueLbs >= 0 ? "+" : ""}${fmt(P.simLbs - P.dueLbs, 0)} lb \xB7 crew ${fmt(P.crewLbs, 0)} \xB7 pax ${fmt(P.paxLbs, 0)} \xB7 cargo ${fmt(P.cargoLbs, 0)} lb</div>` : ""}
+      ${d.cg ? `<div class="ls-line">CG ${fmt(d.cg.in, 1)} in (limits ${fmt(d.cg.min, 1)}\u2013${fmt(d.cg.max, 1)}) ${d.cg.inside ? "\u2713" : "\u2717 outside envelope"}</div>` : ""}
       ${o.tracking && o.tracking.hint ? `<div class="ls-line">${esc(o.tracking.hint)}</div>` : ""}
     </div>`;
     } else if (P && P.dueLbs) {
@@ -3546,8 +3538,9 @@
       }
     }
     if (!rec && issues) body += issues;
+    const sheetTitle = prof.id === "comanche" ? "ONAIR \u2192 COMANCHE LOAD SHEET" : prof.id === "aerostar" ? "ONAIR \u2192 AEROSTAR LOAD SHEET" : "ONAIR \u2192 A2A LOAD SHEET";
     return `<div class="ls-top">
-      <div class="ls-title">ONAIR \u2192 COMANCHE LOAD SHEET</div>
+      <div class="ls-title">${sheetTitle}</div>
       <div class="ls-pills">${pills.join("")}</div>
     </div>
     <div class="ls-body">${body}</div>

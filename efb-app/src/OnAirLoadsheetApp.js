@@ -64,7 +64,7 @@ function htmlForState(st) {
   const P = o.payload;
   const rec = d.recommended;
   const fuel = d.fuel;
-  const com = st.comanche || {};
+  const prof = d.profile || {};
 
   const pills = [];
   pills.push(pill('SimConnect ' + (s.connected ? 'on' : 'off'), s.connected ? 'ok' : 'bad'));
@@ -79,8 +79,10 @@ function htmlForState(st) {
 
   if (rec && fuel && fuel.split) {
     const f = fuel.split;
+    const fcells = f.cells || [];
+    const pcells = rec.cells || [];
     const src = fuel.source === 'simbrief' ? 'SimBrief OFP block fuel'
-      : fuel.source === 'estimate' ? ('estimate ' + (fuel.estimate ? fuel.estimate.distanceNm + ' NM + ' + com.reserveMin + ' min' : ''))
+      : fuel.source === 'estimate' ? ('estimate ' + (fuel.estimate ? fuel.estimate.distanceNm + ' NM + ' + (prof.reserveMin != null ? prof.reserveMin : 30) + ' min' : ''))
       : '';
     let fp = o.flightPlan || {};
     const route = (fp.departure && fp.departure.icao ? fp.departure.icao : '?') + ' → ' + (fp.destination && fp.destination.icao ? fp.destination.icao : '?');
@@ -88,24 +90,17 @@ function htmlForState(st) {
     body += `<div class="ls-route">${esc(route)} <span class="ls-dim">· ${esc(s.title || '')}</span></div>`;
 
     body += `<div class="ls-sec">FUEL — enter in the A2A tablet <span class="ls-tag">${esc(src)}</span></div>`;
-    body += `<div class="ls-g4">
-      <div class="ls-cell"><div class="ls-lbl">LEFT TIP</div><div class="ls-val">${fmt(f.leftTip, 1)}<span>gal</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">LEFT WING</div><div class="ls-val">${fmt(f.leftWing, 1)}<span>gal</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">RIGHT WING</div><div class="ls-val">${fmt(f.rightWing, 1)}<span>gal</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">RIGHT TIP</div><div class="ls-val">${fmt(f.rightTip, 1)}<span>gal</span></div></div>
-    </div>`;
+    body += `<div class="ls-grid" style="grid-template-columns:repeat(${Math.max(1, fcells.length)},1fr)">` +
+      fcells.map((c) => `<div class="ls-cell"><div class="ls-lbl">${esc(String(c.label))}</div><div class="ls-val">${fmt(c.gal, 1)}<span>gal</span></div></div>`).join('') +
+      `</div>`;
     body += `<div class="ls-line">total <b>${fmt(f.total, 1)} gal</b>${fuel.source !== 'simbrief' ? ' · no matching SimBrief OFP: this is a “enough for the leg” estimate — OnAir\'s own fuel field / W&amp;B helper has the exact planned figure' : ''}</div>`;
 
     body += `<div class="ls-sec">PAYLOAD — enter in the A2A tablet <span class="ls-tag">${fmt(rec.sumLbs, 0)} lb</span></div>`;
-    body += `<div class="ls-g5">
-      <div class="ls-cell"><div class="ls-lbl">PILOT</div><div class="ls-val">${fmt(rec.seats.pilot, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">CO-PILOT</div><div class="ls-val">${fmt(rec.seats.copilot, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">REAR L</div><div class="ls-val">${fmt(rec.seats.rearL, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">REAR R</div><div class="ls-val">${fmt(rec.seats.rearR, 0)}<span>lb</span></div></div>
-      <div class="ls-cell"><div class="ls-lbl">BAGGAGE</div><div class="ls-val">${fmt(rec.baggageLbs, 0)}<span>lb</span></div></div>
-    </div>`;
-    body += `<div class="ls-line">controllable target <b>${fmt(rec.targetLbs, 0)} lb</b> = OnAir due ${fmt(P.dueLbs, 0)} − hidden stations ${fmt(d.controllable ? d.controllable.hiddenLbs : 0, 0)} lb (oil, tip tanks…)${rec.people.unseatedPeople ? ' · <b>⚠ ' + rec.people.unseatedPeople + " pax don't fit 4 seats</b>" : ''}</div>`;
-    if (rec.overCapacity) body += `<div class="ls-issue">That load doesn't fit the comfortable tablet limits (baggage ${com.baggageMaxLbs || 200} lb / seat ${com.seatMaxLbs || 250} lb). Check the distribution + CG on the tablet.</div>`;
+    body += `<div class="ls-grid" style="grid-template-columns:repeat(${Math.max(1, pcells.length)},1fr)">` +
+      pcells.map((c) => `<div class="ls-cell"><div class="ls-lbl">${esc(String(c.label))}</div><div class="ls-val">${fmt(c.lbs, 0)}<span>lb</span></div></div>`).join('') +
+      `</div>`;
+    body += `<div class="ls-line">controllable target <b>${fmt(rec.targetLbs, 0)} lb</b> = OnAir due ${fmt(P.dueLbs, 0)} − hidden stations ${fmt(d.controllable ? d.controllable.hiddenLbs : 0, 0)} lb (oil, tanks…)${rec.people.unseatedPeople ? ' · <b>⚠ ' + rec.people.unseatedPeople + " pax don't fit " + rec.people.seats + " seats</b>" : ''}</div>`;
+    if (rec.overCapacity) body += `<div class="ls-issue">That load doesn't fit the comfortable tablet limits (baggage ${prof.baggageMaxLbs != null ? prof.baggageMaxLbs : 200} lb / seat ${prof.seatMaxLbs != null ? prof.seatMaxLbs : 250} lb). Check the distribution + CG on the tablet.</div>`;
 
     if (issues) body += issues;
 
@@ -113,6 +108,7 @@ function htmlForState(st) {
     body += `<div class="ls-check ${ok ? 'ls-ok' : 'ls-bad'}">
       <div class="ls-check-main">${ok ? '✓' : '✗'} OnAir sees <b>${fmt(P.simLbs, 0)} lb</b> of <b>${fmt(P.dueLbs, 0)} lb</b> due ${ok ? '— within tolerance' : '— not matching yet'}</div>
       ${P && typeof P.simLbs === 'number' && typeof P.dueLbs === 'number' ? `<div class="ls-line">difference ${P.simLbs - P.dueLbs >= 0 ? '+' : ''}${fmt(P.simLbs - P.dueLbs, 0)} lb · crew ${fmt(P.crewLbs, 0)} · pax ${fmt(P.paxLbs, 0)} · cargo ${fmt(P.cargoLbs, 0)} lb</div>` : ''}
+      ${d.cg ? `<div class="ls-line">CG ${fmt(d.cg.in, 1)} in (limits ${fmt(d.cg.min, 1)}–${fmt(d.cg.max, 1)}) ${d.cg.inside ? '✓' : '✗ outside envelope'}</div>` : ''}
       ${o.tracking && o.tracking.hint ? `<div class="ls-line">${esc(o.tracking.hint)}</div>` : ''}
     </div>`;
   } else if (P && P.dueLbs) {
@@ -126,8 +122,11 @@ function htmlForState(st) {
 
   if (!rec && issues) body += issues;
 
+  const sheetTitle = prof.id === 'comanche' ? 'ONAIR → COMANCHE LOAD SHEET'
+    : prof.id === 'aerostar' ? 'ONAIR → AEROSTAR LOAD SHEET'
+    : 'ONAIR → A2A LOAD SHEET';
   return `<div class="ls-top">
-      <div class="ls-title">ONAIR → COMANCHE LOAD SHEET</div>
+      <div class="ls-title">${sheetTitle}</div>
       <div class="ls-pills">${pills.join('')}</div>
     </div>
     <div class="ls-body">${body}</div>

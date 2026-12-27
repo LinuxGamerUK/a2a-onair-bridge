@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OnAir → A2A Comanche load sheet</title>
+<title>OnAir → A2A load sheet</title>
 <style>
   :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#2d3644; --text:#e6edf3; --muted:#8b98a9; --accent:#5aa9ff; --ok:#3fb950; --warn:#d29922; --bad:#f85149; }
   * { box-sizing: border-box; }
@@ -46,14 +46,14 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>OnAir → A2A Comanche load sheet</h1>
-  <div class="sub">Read-only bridge. Reads OnAir's plan from the Companion, the sim via SimConnect, and renders what to enter in the Comanche EFB tablet. Nothing is written to OnAir or to the simulator.</div>
+  <h1>OnAir → A2A load sheet <span class="tag">Comanche · Aerostar</span></h1>
+  <div class="sub">Read-only bridge. Reads OnAir's plan from the Companion, the sim via SimConnect, and renders what to enter in the A2A EFB tablet (PA-24-250 Comanche or PA-60 Aerostar). Nothing is written to OnAir or to the simulator.</div>
   <div class="pills" id="pills"></div>
   <div id="issues"></div>
 
   <div class="grid">
     <div class="card enter" id="enterCard">
-      <h2>A2A Comanche EFB tablet — enter this</h2>
+      <h2>A2A EFB tablet — enter this</h2>
       <div id="enterBody" class="muted">waiting for data…</div>
     </div>
     <div class="card">
@@ -99,30 +99,22 @@ function render(st) {
   // ---- Enter card
   let eb = '';
   if (rec && fuel && fuel.split) {
-    const f = fuel.split;
-    const srcTag = fuel.source === 'simbrief' ? 'SimBrief OFP block fuel' : (fuel.source === 'estimate' ? `estimate (${fuel.estimate ? fuel.estimate.distanceNm + ' NM' : ''} + ${st.comanche.reserveMin} min reserve)` : '');
-    eb += `<div class="muted" style="font-size:11px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.6px">Fuel page · total ${fmt(f.total, 1)} gal <span class="tag">${esc(srcTag)}</span></div>`;
-    eb += `<div class="secure" style="grid-template-columns:repeat(4,1fr)">
-      <div class="slot"><div class="lbl">left tip</div><div class="num">${fmt(f.leftTip, 1)}<span class="unit">gal</span></div></div>
-      <div class="slot"><div class="lbl">left wing</div><div class="num">${fmt(f.leftWing, 1)}<span class="unit">gal</span></div></div>
-      <div class="slot"><div class="lbl">right wing</div><div class="num">${fmt(f.rightWing, 1)}<span class="unit">gal</span></div></div>
-      <div class="slot"><div class="lbl">right tip</div><div class="num">${fmt(f.rightTip, 1)}<span class="unit">gal</span></div></div>
-    </div>`;
+    const prof = d.profile || {};
+    const fc = (fuel.split.cells || []), pc = (rec.cells || []);
+    const srcTag = fuel.source === 'simbrief' ? 'SimBrief OFP block fuel' : (fuel.source === 'estimate' ? `estimate (${fuel.estimate ? fuel.estimate.distanceNm + ' NM' : ''} + ${prof.reserveMin != null ? prof.reserveMin : 30} min reserve)` : '');
+    eb += `<div class="muted" style="font-size:11px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.6px">Fuel page · total ${fmt(fuel.split.total, 1)} gal <span class="tag">${esc(srcTag)}</span></div>`;
+    eb += `<div class="secure" style="grid-template-columns:repeat(${Math.max(1, fc.length)},1fr)">` +
+      fc.map(c => `<div class="slot"><div class="lbl">${esc(String(c.label).toLowerCase())}</div><div class="num">${fmt(c.gal, 1)}<span class="unit">gal</span></div></div>`).join('') + `</div>`;
     if (fuel.source !== 'simbrief') {
       eb += `<div class="muted" style="font-size:11px;margin-top:4px">No matching SimBrief OFP for this route — this is a “enough for the leg” estimate. To match OnAir's own fuel figure exactly, read the planned fuel in the Companion's fuel field / Weight &amp; Balance helper and use that total instead.</div>`;
     }
     eb += `<div style="height:10px"></div>`;
     eb += `<div class="muted" style="font-size:11px;margin-bottom:4px;text-transform:uppercase;letter-spacing:.6px">Payload page · ${fmt(rec.sumLbs, 0)} lb across seats + baggage</div>`;
-    eb += `<div class="secure">
-      <div class="slot"><div class="lbl">pilot</div><div class="num">${fmt(rec.seats.pilot, 0)}<span class="unit">lb</span></div></div>
-      <div class="slot"><div class="lbl">co-pilot</div><div class="num">${fmt(rec.seats.copilot, 0)}<span class="unit">lb</span></div></div>
-      <div class="slot"><div class="lbl">rear left</div><div class="num">${fmt(rec.seats.rearL, 0)}<span class="unit">lb</span></div></div>
-      <div class="slot"><div class="lbl">rear right</div><div class="num">${fmt(rec.seats.rearR, 0)}<span class="unit">lb</span></div></div>
-      <div class="slot"><div class="lbl">baggage</div><div class="num">${fmt(rec.baggageLbs, 0)}<span class="unit">lb</span></div></div>
-    </div>`;
-    eb += `<div class="muted" style="font-size:11px;margin-top:6px">Target: ${fmt(rec.targetLbs, 0)} lb controllable (OnAir due ${fmt(P.dueLbs, 0)} lb − hidden stations ${fmt(d.controllable ? d.controllable.hiddenLbs : 0, 0)} lb: oil, tip tanks…). Projected sim payload: <b>${fmt(rec.projectedSimPayloadLbs, 0)} lb</b> vs OnAir due <b>${fmt(P.dueLbs, 0)} lb</b>.</div>`;
-    eb += `<div class="muted" style="font-size:11px;margin-top:3px">People: ${rec.people.crewCount} crew + ${rec.people.paxCount} pax at 190 lb (same figure OnAir uses)${rec.people.unseatedPeople ? ` ⚠ ${rec.people.unseatedPeople} pax don't fit in 4 seats — this job is overloaded for the Comanche` : ''}.</div>`;
-    if (rec.overCapacity) eb += `<div class="issue">That load doesn't fit the comfortable tablet limits (baggage ${st.comanche.baggageMaxLbs} lb / seat ${st.comanche.seatMaxLbs} lb). Check the distribution and the CG on the tablet.</div>`;
+    eb += `<div class="secure" style="grid-template-columns:repeat(${Math.max(1, pc.length)},1fr)">` +
+      pc.map(c => `<div class="slot"><div class="lbl">${esc(String(c.label).toLowerCase())}</div><div class="num">${fmt(c.lbs, 0)}<span class="unit">lb</span></div></div>`).join('') + `</div>`;
+    eb += `<div class="muted" style="font-size:11px;margin-top:6px">Target: ${fmt(rec.targetLbs, 0)} lb controllable (OnAir due ${fmt(P.dueLbs, 0)} lb − hidden stations ${fmt(d.controllable ? d.controllable.hiddenLbs : 0, 0)} lb: oil, tanks…). Projected sim payload: <b>${fmt(rec.projectedSimPayloadLbs, 0)} lb</b> vs OnAir due <b>${fmt(P.dueLbs, 0)} lb</b>.</div>`;
+    eb += `<div class="muted" style="font-size:11px;margin-top:3px">People: ${rec.people.crewCount} crew + ${rec.people.paxCount} pax at 190 lb (same figure OnAir uses)${rec.people.unseatedPeople ? ` ⚠ ${rec.people.unseatedPeople} pax don't fit in ${rec.people.seats} seats — this job is overloaded for the aircraft` : ''}.</div>`;
+    if (rec.overCapacity) eb += `<div class="issue">That load doesn't fit the comfortable tablet limits (baggage ${prof.baggageMaxLbs != null ? prof.baggageMaxLbs : '?'} lb / seat ${prof.seatMaxLbs != null ? prof.seatMaxLbs : '?'} lb). Check the distribution and the CG on the tablet.</div>`;
   } else if (P && P.dueLbs) {
     eb = `<div class="muted">OnAir plan present but simulator / fuel data is not ready yet.</div>`;
   } else {
@@ -158,8 +150,10 @@ function render(st) {
   let sb_ = '';
   if (s.connected) {
     sb_ += `<div class="row muted"><span>aircraft</span><span>${esc(s.title || '—')}</span></div>`;
-    sb_ += `<div class="row"><span>fuel total</span><span><b>${fmt(s.fuelTotalGal, 1)}</b> / ${fmt(s.fuelCapGal, 0)} gal &nbsp;·&nbsp; L ${fmt(s.tanks.leftMain, 1)} / R ${fmt(s.tanks.rightMain, 1)} · tips ${fmt(s.tanks.leftTip, 1)} / ${fmt(s.tanks.rightTip, 1)}</span></div>`;
-    sb_ += `<div class="row"><span>weights</span><span>empty ${fmt(s.emptyLbs, 0)} · total ${fmt(s.totalLbs, 0)} lb${s.cgPct != null ? ' · CG ' + fmt(s.cgPct * 100, 1) + '%' : ''}</span></div>`;
+    const tankTxt = Object.entries(s.tanks || {}).filter(([, t]) => t && ((t.q || 0) > 0.01 || (t.cap || 0) > 0.01)).map(([n, t]) => `${n} ${fmt(t.q, 1)}/${fmt(t.cap, 0)}`).join(' · ');
+    sb_ += `<div class="row"><span>fuel total</span><span><b>${fmt(s.fuelTotalGal, 1)}</b> / ${fmt(s.fuelCapGal, 0)} gal${tankTxt ? ' &nbsp;·&nbsp; ' + esc(tankTxt) : ''}</span></div>`;
+    const cgTxt = d.cg ? ` · A2A CG ${fmt(d.cg.in, 1)} in (limits ${fmt(d.cg.min, 1)}–${fmt(d.cg.max, 1)}) ${d.cg.inside ? '<span class="okt">✓</span>' : '<span class="badt">✗ outside</span>'}` : '';
+    sb_ += `<div class="row"><span>weights</span><span>empty ${fmt(s.emptyLbs, 0)} · total ${fmt(s.totalLbs, 0)} lb${cgTxt}</span></div>`;
     sb_ += `<table style="margin-top:6px"><tr><th>#</th><th>station</th><th class="num">lb</th></tr>`;
     for (const st_ of (s.stations || [])) {
       if (!st_.name || !st_.weight) continue;
@@ -178,10 +172,10 @@ function render(st) {
   $('whyBody').innerHTML = `
   <div class="row"><span>Payload: OnAir requires</span><span>sim payload ≥ due − max(5%·sim, 10 lb), and not more than due + 10% (100 lb floor; 30% if “wide margin” enabled)</span></div>
   <div class="row"><span>Payload: what OnAir counts</span><span>the sum of <i>every</i> payload station weight (seats + baggage + A2A's hidden stations such as oil and tip-tank weights)</span></div>
-  <div class="row"><span>Fuel: load row</span><span>±max(10% / 30%, 100 gal) of the dispatch figure — with the Comanche's 90 gal tanks that row cannot fail</span></div>
+  <div class="row"><span>Fuel: load row</span><span>±max(10% / 30%, 100 gal) of the dispatch figure — with GA tank sizes (86–166 gal usable) that row effectively cannot fail</span></div>
   <div class="row"><span>Fuel: start-tracking check</span><span>“enough fuel for the flight” (leg + reserve); a matching SimBrief OFP makes the target exact</span></div>
   <div class="row"><span>The real killer</span><span>if Accu-Sim's WASM crashes at load (0xC0000005), the tablet still shows numbers but the sim keeps stale weights — OnAir then can't pass. Exit to menu and reload the flight; the tablet data is lost, re-enter it after reload.</span></div>
-  <div class="muted" style="font-size:11px;margin-top:6px">Check formulas read from OnAir Companion 1.0.517's own code. A2A tablet limits from the Comanche POH (baggage 200 lb, tanks 30/30/15/15 gal, usable 86 gal).</div>`;
+  <div class="muted" style="font-size:11px;margin-top:6px">Check formulas read from OnAir Companion 1.0.517's own code. A2A tablet limits per aircraft: Comanche tanks 30/30/15/15 gal (usable 86), Aerostar 62/62/41.5 (usable 165.5); baggage soft limit 200 lb.</div>`;
   $('whyBody').classList.remove('muted');
 }
 

@@ -30,25 +30,126 @@ const COMPANION_DIR = path.join(APPDATA, 'onair-companion');
 const SIM_REPORT = path.join(APPDATA, 'Microsoft Flight Simulator 2024', 'AsoboReport-RunningSession.txt');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-// ---------------------------------------------------------------- airframe facts
-// PA-24-250 Comanche (A2A native MSFS 2024): from SimObjects/.../flight_model.cfg
-const COMANCHE = {
-  match: /pa-?24|comanche/i,
-  emptyWeightLbs: 1700,
-  maxGrossLbs: 3000,
-  wingTankMaxGal: 30,      // LeftMain 30 + RightMain 30
-  tipTankMaxGal: 15,       // LeftTip 15 + RightTip 15
-  usableGal: 86,           // manual: 56 usable main + 30 tip
-  totalCapGal: 90,
-  baggageMaxLbs: 200,      // manual limit (tablet alert weight)
-  baggageHardMaxLbs: 400,  // sim station accepted 400 lb in the loaded Comanche (2026-12-27 probe)
-  seatMaxLbs: 250,         // practical ceiling for a tablet seat weight
-  seatNames: ['Pilot', 'Co-Pilot', 'Rear Passenger', 'Rear Passenger'],
-  baggageName: 'Baggage',
-  lbsPerGal: 6.0,          // 100LL
-  reserveMin: 30,
-  taxiGal: 1,
+// ---------------------------------------------------------------- packaging / CLI
+// The release build is a single exe (Node SEA): the dashboard is embedded
+// (esbuild --define) and the installer uses --add-autostart / --remove-autostart
+// to register a <Launch.Addon> in MSFS' EXE.xml so the sim starts the bridge.
+const VERSION = '0.2.0';
+const APP_NAME = 'OnAir A2A Load Sheet Bridge';
+// eslint-disable-next-line no-undef
+const EMBEDDED_DASHBOARD = typeof __EMBEDDED_DASHBOARD__ !== 'undefined' ? __EMBEDDED_DASHBOARD__ : null;
+const ARGV = process.argv.slice(2);
+const EXE_PATH = process.execPath;
+const AUTOSTART = ARGV.includes('--autostart');
+if (ARGV.includes('--log') || AUTOSTART) {
+  try {
+    const logDir = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'OnAirLoadSheet');
+    fs.mkdirSync(logDir, { recursive: true });
+    const logFile = path.join(logDir, 'bridge.log');
+    const tee = (fn) => (...a) => {
+      try { fs.appendFileSync(logFile, `${new Date().toISOString()} ${a.map((x) => (typeof x === 'string' ? x : (x && x.stack) || JSON.stringify(x))).join(' ')}\n`); } catch (_) {}
+      fn(...a);
+    };
+    console.log = tee(console.log.bind(console));
+    console.error = tee(console.error.bind(console));
+  } catch (_) {}
+}
+function exeXmlFile() { return path.join(APPDATA, 'Microsoft Flight Simulator 2024', 'EXE.xml'); }
+function autostartXml() {
+  return `  <Launch.Addon>\n    <Name>${APP_NAME}</Name>\n    <Disabled>False</Disabled>\n    <Path>${EXE_PATH}</Path>\n    <CommandLine>--autostart</CommandLine>\n    <NewConsole>False</NewConsole>\n  </Launch.Addon>\n`;
+}
+function stripAutostart(xml) {
+  return xml.replace(/[ \t]*<Launch\.Addon>[\s\S]*?<\/Launch\.Addon>\s*/g, (m) => (m.includes(`<Name>${APP_NAME}</Name>`) ? '' : m));
+}
+if (ARGV.includes('--add-autostart') || ARGV.includes('--remove-autostart')) {
+  const f = exeXmlFile();
+  if (ARGV.includes('--add-autostart')) {
+    let xml;
+    try { xml = fs.readFileSync(f, 'utf8'); } catch (_) {
+      xml = '<?xml version="1.0" encoding="windows-1252"?>\r\n<SimBase.Document Type="SimConnect" version="1,0">\r\n  <Descr>SimConnect</Descr>\r\n  <Filename>SimConnect.xml</Filename>\r\n  <Disabled>False</Disabled>\r\n</SimBase.Document>\r\n';
+    }
+    xml = stripAutostart(xml);
+    const out = xml.includes('</SimBase.Document>') ? xml.replace('</SimBase.Document>', autostartXml() + '</SimBase.Document>') : xml + '\n' + autostartXml();
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, out, 'utf8');
+    const back = fs.readFileSync(f, 'utf8');
+    const ok = back.includes(`<Name>${APP_NAME}</Name>`) && back.includes(EXE_PATH);
+    console.log(`[autostart] ${ok ? 'added' : 'FAILED'} -> ${f}`);
+    process.exit(ok ? 0 : 1);
+  } else {
+    try {
+      const before = fs.readFileSync(f, 'utf8');
+      const after = stripAutostart(before);
+      if (after !== before) fs.writeFileSync(f, after, 'utf8');
+      console.log(`[autostart] removed from ${f}`);
+    } catch (e) { console.log('[autostart] nothing to remove: ' + e.message); }
+    process.exit(0);
+  }
+}
+if (ARGV.includes('--version')) { console.log(`onair-a2a-bridge ${VERSION}`); process.exit(0); }
+
+// ---------------------------------------------------------------- airframe profiles
+// Supported A2A (Accu-Sim) aircraft. Station names + tank names come from each
+// aircraft's flight_model.cfg and were verified live through SimConnect (2026-12-27).
+const PROFILES = {
+  comanche: {
+    id: 'comanche',
+    name: 'PA-24-250 Comanche',
+    match: /pa-?24|comanche/i,
+    seats: [
+      { key: 'pilot',   label: 'PILOT',    station: 'Pilot' },
+      { key: 'copilot', label: 'CO-PILOT', station: 'Co-Pilot' },
+      { key: 'rearL',   label: 'REAR L',   station: 'Rear Passenger' },
+      { key: 'rearR',   label: 'REAR R',   station: 'Rear Passenger' },
+    ],
+    baggage: { label: 'BAGGAGE', station: 'Baggage' },
+    seatMaxLbs: 250,          // practical ceiling for a tablet seat weight
+    baggageMaxLbs: 200,       // manual limit (tablet alert weight)
+    baggageHardMaxLbs: 400,   // sim station accepted 400 lb in the loaded Comanche (2026-12-27 probe)
+    // tanks in page order; fill = fill group (1 fills first); capGal = usable tank capacity
+    tanks: [
+      { key: 'leftTip',   label: 'LEFT TIP',   sim: 'LEFT TIP',   capGal: 15, fill: 2 },
+      { key: 'leftWing',  label: 'LEFT WING',  sim: 'LEFT MAIN',  capGal: 30, fill: 1 },
+      { key: 'rightWing', label: 'RIGHT WING', sim: 'RIGHT MAIN', capGal: 30, fill: 1 },
+      { key: 'rightTip',  label: 'RIGHT TIP',  sim: 'RIGHT TIP',  capGal: 15, fill: 2 },
+    ],
+    usableGal: 86, lbsPerGal: 6.0, reserveMin: 30, taxiGal: 1, defaultFFPph: 63,
+  },
+  aerostar: {
+    id: 'aerostar',
+    name: 'PA-60-600 Aerostar',
+    match: /aerostar/i,
+    seats: [
+      { key: 'pilot',   label: 'PILOT',   station: 'Pilot' },
+      { key: 'copilot', label: 'CO-PILOT', station: 'Co-Pilot' },
+      { key: 'fwdL',    label: 'FWD L',   station: 'Passenger LF' },
+      { key: 'fwdR',    label: 'FWD R',   station: 'Passenger RF' },
+      { key: 'aftL',    label: 'AFT L',   station: 'Passenger LR' },
+      { key: 'aftR',    label: 'AFT R',   station: 'passenger RR' },
+    ],
+    baggage: { label: 'BAGGAGE', station: 'Baggages' },
+    seatMaxLbs: 250,
+    baggageMaxLbs: 200,
+    baggageHardMaxLbs: 400,
+    // A2A usable capacities: L:FuelWingTankCapacity 62 each, L:FuelFuselageTankCapacity 41.5
+    tanks: [
+      { key: 'leftWing',  label: 'LEFT WING', sim: 'LEFT MAIN', capGal: 62,   fill: 1 },
+      { key: 'rightWing', label: 'RIGHT WING', sim: 'RIGHT MAIN', capGal: 62,  fill: 1 },
+      { key: 'fuselage',  label: 'FUSELAGE',  sim: 'CENTER',    capGal: 41.5, fill: 2 },
+    ],
+    usableGal: 165.5, lbsPerGal: 6.0, reserveMin: 30, taxiGal: 1, defaultFFPph: 126,
+  },
 };
+function profileFor(title) {
+  const t = String(title || '');
+  for (const p of Object.values(PROFILES)) if (p.match.test(t)) return p;
+  return null;
+}
+const PROFILE_LIST = Object.values(PROFILES);
+
+// all standard SimConnect fuel tanks: quantity + capacity are read for every
+// aircraft, then mapped per profile (Comanche 4 tanks, Aerostar 3 tanks)
+const TANK_NAMES = ['CENTER', 'CENTER2', 'CENTER3', 'LEFT MAIN', 'RIGHT MAIN', 'LEFT AUX', 'RIGHT AUX', 'LEFT TIP', 'RIGHT TIP', 'EXTERNAL1', 'EXTERNAL2'];
 
 // ---------------------------------------------------------------- shared state
 const state = {
@@ -60,8 +161,9 @@ const state = {
     payloadCount: 0, stations: [],
     emptyLbs: null, totalLbs: null,
     fuelTotalGal: null, fuelCapGal: null,
-    tanks: { leftMain: null, rightMain: null, leftTip: null, rightTip: null },
+    tanks: {},
     lbsPerGal: null, cgPct: null, designSpeedKt: null, estFuelFlowPph: null,
+    cog: { in: null, pct: null, min: null, max: null },
     optionalErrors: [],
   },
   onair: { connected: false, error: null, updatedAt: 0, payload: null, tracking: null, flightPlan: null, briefing: null },
@@ -108,9 +210,13 @@ let simReconnectTimer = null;
 const DEF_STATION = 1;   // count + (name, weight) × 20, PERIOD.SECOND
 const DEF_MAIN = 2;      // numeric totals, PERIOD.SECOND
 const DEF_OPT = 3;       // optional extras, PERIOD.SECOND
+const DEF_TANKS = 4;     // 11 tank quantities + 11 tank capacities, PERIOD.SECOND
 const REQ_STATION = 101;
 const REQ_MAIN = 102;
 const REQ_OPT = 103;
+const REQ_TANKS = 104;
+// A2A CG telemetry (L: vars are readable through SimConnect as named vars; own def each)
+const COG_LVARS = [['in', 'L:CoG'], ['pct', 'L:CoGpct'], ['min', 'L:CoGmin'], ['max', 'L:CoGmax']];
 
 function f64(handle, def, name, unit) {
   handle.addToDataDefinition(def, name, unit, SimConnectDataType.FLOAT64, 0, SimConnectConstants.UNUSED);
@@ -137,11 +243,20 @@ async function connectSim() {
     f64(handle, DEF_MAIN, 'TOTAL WEIGHT', 'pounds');
     f64(handle, DEF_MAIN, 'FUEL TOTAL QUANTITY', 'gallons');
     f64(handle, DEF_MAIN, 'FUEL TOTAL CAPACITY', 'gallons');
-    f64(handle, DEF_MAIN, 'FUEL TANK LEFT MAIN QUANTITY', 'gallons');
-    f64(handle, DEF_MAIN, 'FUEL TANK RIGHT MAIN QUANTITY', 'gallons');
-    f64(handle, DEF_MAIN, 'FUEL TANK LEFT TIP QUANTITY', 'gallons');
-    f64(handle, DEF_MAIN, 'FUEL TANK RIGHT TIP QUANTITY', 'gallons');
     handle.requestDataOnSimObject(REQ_MAIN, DEF_MAIN, SimConnectConstants.OBJECT_ID_USER, SimConnectPeriod.SECOND, 0, 0, 0, 0);
+
+    // every standard tank's quantity + capacity (gallons) — profile maps what it needs
+    for (const t of TANK_NAMES) f64(handle, DEF_TANKS, `FUEL TANK ${t} QUANTITY`, 'gallons');
+    for (const t of TANK_NAMES) f64(handle, DEF_TANKS, `FUEL TANK ${t} CAPACITY`, 'gallons');
+    handle.requestDataOnSimObject(REQ_TANKS, DEF_TANKS, SimConnectConstants.OBJECT_ID_USER, SimConnectPeriod.SECOND, 0, 0, 0, 0);
+
+    // A2A CG telemetry L: vars, own definition each (a missing one can't shift others)
+    COG_LVARS.forEach(([, name], i) => {
+      try {
+        f64(handle, 200 + i, name, 'number');
+        handle.requestDataOnSimObject(300 + i, 200 + i, SimConnectConstants.OBJECT_ID_USER, SimConnectPeriod.SECOND, 0, 0, 0, 0);
+      } catch (_) {}
+    });
 
     // optional extras (each its own define id inside DEF_OPT group keep simple: one def)
     f64(handle, DEF_OPT, 'FUEL WEIGHT PER GALLON', 'pounds');
@@ -175,11 +290,19 @@ async function connectSim() {
           state.sim.totalLbs = d.readFloat64();
           state.sim.fuelTotalGal = d.readFloat64();
           state.sim.fuelCapGal = d.readFloat64();
-          state.sim.tanks.leftMain = d.readFloat64();
-          state.sim.tanks.rightMain = d.readFloat64();
-          state.sim.tanks.leftTip = d.readFloat64();
-          state.sim.tanks.rightTip = d.readFloat64();
           state.sim.updatedAt = Date.now();
+        } else if (r.requestID === REQ_TANKS) {
+          const d = r.data;
+          const q = {}, c = {};
+          for (const t of TANK_NAMES) q[t] = d.readFloat64();
+          for (const t of TANK_NAMES) c[t] = d.readFloat64();
+          const tanks = {};
+          for (const t of TANK_NAMES) tanks[t] = { q: q[t], cap: c[t] };
+          state.sim.tanks = tanks;
+          state.sim.updatedAt = Date.now();
+        } else if (r.requestID >= 300 && r.requestID < 300 + COG_LVARS.length) {
+          const key = COG_LVARS[r.requestID - 300][0];
+          state.sim.cog[key] = r.data.readFloat64();
         } else if (r.requestID === REQ_OPT) {
           const d = r.data;
           state.sim.lbsPerGal = d.readFloat64();
@@ -298,44 +421,66 @@ scanAsoboReport();
 // ============================================================ calculations
 const round1 = (x) => Math.round(x * 10) / 10;
 
-function controllableSplit(stations) {
-  // returns { seats: {pilot, copilot, rearL, rearR}, baggage, hiddenLbs }
-  const out = { pilot: { w: 0 }, copilot: { w: 0 }, rearL: { w: 0 }, rearR: { w: 0 }, baggage: 0, hiddenLbs: 0, hiddenNames: [] };
-  let rearSeen = 0;
-  for (const s of stations) {
-    const n = s.name.trim().toLowerCase();
-    if (n === 'pilot') out.pilot.w += s.weight;
-    else if (n === 'co-pilot' || n === 'copilot') out.copilot.w += s.weight;
-    else if (n === 'rear passenger') {
-      if (rearSeen === 0) out.rearL.w += s.weight; else out.rearR.w += s.weight;
-      rearSeen++;
-    } else if (n === 'baggage') out.baggage += s.weight;
-    else { out.hiddenLbs += s.weight; if (s.weight) out.hiddenNames.push(`${s.name}=${s.weight}`); }
+function matchStations(stations, profile) {
+  // profile seat order (duplicate station names allowed — first unused match wins);
+  // every station that is neither a seat nor the baggage station is 'hidden'
+  // (A2A oil / tank weights etc.), which OnAir still counts in the payload sum.
+  const used = new Array(stations.length).fill(false);
+  const norm = (s) => String(s || '').trim().toLowerCase();
+  const seats = profile.seats.map((st) => {
+    let idx = -1;
+    for (let i = 0; i < stations.length; i++) {
+      if (!used[i] && norm(stations[i].name) === norm(st.station)) { idx = i; break; }
+    }
+    if (idx >= 0) used[idx] = true;
+    return { key: st.key, label: st.label, w: idx >= 0 ? (stations[idx].weight || 0) : 0 };
+  });
+  let bag = 0;
+  for (let i = 0; i < stations.length; i++) {
+    if (!used[i] && norm(stations[i].name) === norm(profile.baggage.station)) { used[i] = true; bag += stations[i].weight || 0; break; }
   }
-  return out;
+  let hiddenLbs = 0; const hiddenNames = [];
+  for (let i = 0; i < stations.length; i++) {
+    if (used[i]) continue;
+    const w = stations[i].weight || 0;
+    if (w) { hiddenLbs += w; hiddenNames.push(`${stations[i].name}=${w}`); }
+  }
+  return { seats, baggage: bag, hiddenLbs: round1(hiddenLbs), hiddenNames };
 }
 
-function splitFuel(totalGal) {
-  const t = Math.max(0, Math.min(COMANCHE.totalCapGal, totalGal));
-  const wingEach = Math.min(COMANCHE.wingTankMaxGal, t / 2);
-  const rem = Math.max(0, t - 2 * wingEach);
-  const tipEach = Math.min(COMANCHE.tipTankMaxGal, rem / 2);
-  return {
-    leftWing: round1(wingEach), rightWing: round1(wingEach),
-    leftTip: round1(tipEach), rightTip: round1(tipEach),
-    total: round1(2 * wingEach + 2 * tipEach),
-  };
+function splitFuel(totalGal, profile) {
+  // fill fill=1 tanks first (balanced across the group), then fill=2, per profile
+  const t = Math.max(0, Math.min(profile.usableGal, totalGal));
+  const gal = profile.tanks.map(() => 0);
+  const groups = [...new Set(profile.tanks.map((tk) => tk.fill))].sort((a, b) => a - b);
+  let left = t;
+  for (const g of groups) {
+    const idxs = profile.tanks.map((tk, i) => ({ tk, i })).filter((x) => x.tk.fill === g);
+    let guard = 0;
+    while (left > 0.01 && guard++ < 25) {
+      const open = idxs.filter((x) => gal[x.i] < x.tk.capGal - 0.01);
+      if (!open.length) break;
+      let step = left / open.length;
+      for (const x of open) step = Math.min(step, x.tk.capGal - gal[x.i]);
+      if (step <= 0.005) break;
+      for (const x of open) { gal[x.i] += step; left -= step; }
+    }
+  }
+  const cells = profile.tanks.map((tk, i) => ({ label: tk.label, gal: round1(gal[i]) }));
+  return { cells, total: round1(gal.reduce((a, b) => a + b, 0)) };
 }
 
-function recommendPayload(dueLbs, hiddenLbs, crewLbs, paxLbs, cargoLbs) {
-  // Target: controllable stations (4 seats + baggage) must sum to due - hidden, because
-  // OnAir counts every payload station (incl. oil + tip-tank weights it never wrote).
+function recommendPayload(dueLbs, hiddenLbs, crewLbs, paxLbs, cargoLbs, profile) {
+  // Target: controllable stations (seats + baggage) must sum to due - hidden, because
+  // OnAir counts every payload station (incl. A2A's hidden oil / tip-tank weights).
   const target = Math.max(0, dueLbs - hiddenLbs);
   const crewCount = crewLbs > 0 ? Math.max(1, Math.round(crewLbs / 190)) : 0;
   const paxCount = paxLbs > 0 ? Math.round(paxLbs / 190) : 0;
   const people = crewCount + paxCount;             // every person weighed 190 lb, like OnAir
-  const seats = [0, 0, 0, 0];                       // pilot, copilot, rearL, rearR
-  for (let i = 0; i < Math.min(4, people); i++) seats[i] = 190;
+  const n = profile.seats.length;
+  const seats = new Array(n).fill(0);
+  for (let i = 0; i < Math.min(n, people); i++) seats[i] = 190;
+  const seatMax = profile.seatMaxLbs, bagSoft = profile.baggageMaxLbs, bagHard = profile.baggageHardMaxLbs;
   let bag = 0;
 
   // water-fill seats (lightest first) with `amount`, capped at seatMax
@@ -372,18 +517,18 @@ function recommendPayload(dueLbs, hiddenLbs, crewLbs, paxLbs, cargoLbs) {
     return left;
   };
 
-  // 1. people are seated; cargo goes to baggage (up to the tablet's 200 lb alert limit)
-  bag = Math.min(COMANCHE.baggageMaxLbs, Math.max(0, cargoLbs + Math.max(0, people - 4) * 190));
-  // 2. close the gap to target: seats first (closer to the centre of gravity), then baggage, then seats again
+  // 1. people are seated; cargo goes to baggage (up to the tablet's soft limit)
+  bag = Math.min(bagSoft, Math.max(0, cargoLbs + Math.max(0, people - n) * 190));
+  // 2. close the gap to target: seats first (closer to the centre of gravity), then baggage, then baggage past soft limit
   let diff = target - (seats.reduce((a, b) => a + b, 0) + bag);
   if (diff > 0) {
-    diff = waterSeats(diff, COMANCHE.seatMaxLbs);
+    diff = waterSeats(diff, seatMax);
     if (diff > 0) {
-      const addBag = Math.min(diff, Math.max(0, COMANCHE.baggageMaxLbs - bag));
+      const addBag = Math.min(diff, Math.max(0, bagSoft - bag));
       bag += addBag; diff -= addBag;
     }
-    if (diff > 0) { // baggage past the 200 lb alert limit if the load needs it
-      const addBag = Math.min(diff, Math.max(0, COMANCHE.baggageHardMaxLbs - bag));
+    if (diff > 0) { // baggage past the soft limit if the load needs it
+      const addBag = Math.min(diff, Math.max(0, bagHard - bag));
       bag += addBag; diff -= addBag;
     }
   } else if (diff < 0) {
@@ -392,28 +537,32 @@ function recommendPayload(dueLbs, hiddenLbs, crewLbs, paxLbs, cargoLbs) {
     drainSeats(take);
   }
 
-  // round (integers) and put the residual into baggage, or the heaviest seat if baggage would go negative
+  // round (integers) and put the residual into baggage, or the heaviest seat if baggage would be out of range
   let rounded = seats.map((v) => Math.max(0, Math.round(v)));
   let bagR = Math.max(0, Math.round(bag));
   let residual = Math.round(target - (rounded.reduce((a, b) => a + b, 0) + bagR));
-  if (bagR + residual >= 0 && bagR + residual <= COMANCHE.baggageHardMaxLbs) bagR += residual;
-  else if (residual > 0) rounded[3] += residual;
+  if (bagR + residual >= 0 && bagR + residual <= bagHard) bagR += residual;
+  else if (residual > 0) rounded[n - 1] += residual;
   else { const i = rounded.indexOf(Math.max(...rounded)); rounded[i] = Math.max(0, rounded[i] + residual); }
 
   const sumLbs = rounded.reduce((a, b) => a + b, 0) + bagR;
+  // tablet cells in page order: every seat then baggage
+  const cells = profile.seats.map((st, i) => ({ label: st.label, lbs: rounded[i] }));
+  cells.push({ label: profile.baggage.label, lbs: bagR });
   return {
     targetLbs: round1(target),
-    seats: { pilot: rounded[0], copilot: rounded[1], rearL: rounded[2], rearR: rounded[3] },
+    seats: rounded,                                 // same order as profile.seats
+    cells,
     baggageLbs: bagR,
     sumLbs,
     projectedSimPayloadLbs: round1(sumLbs + hiddenLbs),
-    overCapacity: (bagR > COMANCHE.baggageHardMaxLbs) || rounded.some((v) => v > COMANCHE.seatMaxLbs),
-    people: { crewCount, paxCount, personLbs: 190, seated: Math.min(4, people), unseatedPeople: Math.max(0, people - 4) },
+    overCapacity: (bagR > bagHard) || rounded.some((v) => v > seatMax),
+    people: { crewCount, paxCount, personLbs: 190, seated: Math.min(n, people), seats: n, unseatedPeople: Math.max(0, people - n) },
     cargoLbs,
   };
 }
 
-function estimateTripFuelGal(fp, sim) {
+function estimateTripFuelGal(fp, sim, profile) {
   try {
     if (!fp || !fp.departure || !fp.destination) return null;
     const dep = { lat: Number(fp.departure.lat), lng: Number(fp.departure.lng) };
@@ -421,45 +570,70 @@ function estimateTripFuelGal(fp, sim) {
     if (!(dep.lat || dep.lng) || !(dest.lat || dest.lng)) return null;
     const dist = haversineNm(dep, dest);
     const speed = Number(sim.designSpeedKt) || 140;
-    const ff = Number(sim.estFuelFlowPph) || 60;
+    const ff = Number(sim.estFuelFlowPph) || profile.defaultFFPph || 60;
     const tripH = dist / speed;
-    const reserveH = COMANCHE.reserveMin / 60;
+    const reserveH = profile.reserveMin / 60;
     const lbs = ff * (tripH + reserveH);
-    const lpg = Number(sim.lbsPerGal) > 4 ? Number(sim.lbsPerGal) : COMANCHE.lbsPerGal;
-    const gal = Math.min(COMANCHE.usableGal, Math.ceil((lbs / lpg + COMANCHE.taxiGal) * 2) / 2);
-    return { distanceNm: round1(dist), speedKt: speed, ffPph: ff, reserveMin: COMANCHE.reserveMin, gal, lbs: Math.round(lbs) };
+    const lpg = Number(sim.lbsPerGal) > 4 ? Number(sim.lbsPerGal) : profile.lbsPerGal;
+    const gal = Math.min(profile.usableGal, Math.ceil((lbs / lpg + profile.taxiGal) * 2) / 2);
+    return { distanceNm: round1(dist), speedKt: speed, ffPph: ff, reserveMin: profile.reserveMin, gal, lbs: Math.round(lbs) };
   } catch (_) { return null; }
+}
+
+function profileSummary(p) {
+  if (!p) return null;
+  return {
+    id: p.id, name: p.name,
+    seatCount: p.seats.length,
+    seatLabels: p.seats.map((s) => s.label),
+    baggageLabel: p.baggage.label,
+    seatMaxLbs: p.seatMaxLbs, baggageMaxLbs: p.baggageMaxLbs, baggageHardMaxLbs: p.baggageHardMaxLbs,
+    usableGal: p.usableGal, reserveMin: p.reserveMin,
+    tanks: p.tanks.map((t) => ({ key: t.key, label: t.label, capGal: t.capGal })),
+  };
 }
 
 function computeDerived() {
   const s = state.sim, o = state.onair, sb = state.simbrief;
-  const d = { simPayload: null, controllable: null, recommended: null, fuel: null, issues: [], isComanche: null };
+  const profile = profileFor(s.title);
+  const d = {
+    aircraft: profile ? profile.id : null,
+    supported: !!profile,
+    profile: profileSummary(profile),
+    simPayload: null, controllable: null, recommended: null, fuel: null, cg: null, issues: [],
+  };
   if (s.connected && s.stations.length) {
-    const split = controllableSplit(s.stations);
-    d.controllable = split;
     d.simPayload = round1(s.stations.reduce((a, x) => a + (x.weight || 0), 0));
-    d.isComanche = COMANCHE.match.test(s.title || '');
-    const p = o.payload;
-    const fp = o.flightPlan;
-    if (p && typeof p.dueLbs === 'number' && p.dueLbs > 0) {
-      d.recommended = recommendPayload(p.dueLbs, split.hiddenLbs, Number(p.crewLbs) || 0, Number(p.paxLbs) || 0, Number(p.cargoLbs) || 0);
+    if (profile) {
+      const m = matchStations(s.stations, profile);
+      d.controllable = m;
+      const p = o.payload;
+      const fp = o.flightPlan;
+      if (p && typeof p.dueLbs === 'number' && p.dueLbs > 0) {
+        d.recommended = recommendPayload(p.dueLbs, m.hiddenLbs, Number(p.crewLbs) || 0, Number(p.paxLbs) || 0, Number(p.cargoLbs) || 0, profile);
+      }
+      // fuel plan
+      let fuelTarget = null, source = null, sbFuel = null;
+      if (sb.ofp && sb.ofp.planRampLbs && sb.match) {
+        const lpg = Number(s.lbsPerGal) > 4 ? Number(s.lbsPerGal) : profile.lbsPerGal;
+        sbFuel = round1(Math.min(profile.usableGal, sb.ofp.planRampLbs / lpg));
+        fuelTarget = sbFuel; source = 'simbrief';
+      }
+      const est = estimateTripFuelGal(fp, s, profile);
+      if (fuelTarget == null && est) { fuelTarget = est.gal; source = 'estimate'; }
+      d.fuel = { targetGal: fuelTarget, source, simbriefGal: sbFuel, estimate: est, split: fuelTarget != null ? splitFuel(fuelTarget, profile) : null };
+      // CG from the A2A Accu-Sim telemetry (L:CoG …)
+      const c = s.cog || {};
+      if (c.in != null && c.min != null && c.max != null && c.min > 0 && c.max > c.min) {
+        d.cg = { in: c.in, pct: c.pct, min: c.min, max: c.max, inside: c.in >= c.min && c.in <= c.max };
+        if (!d.cg.inside) d.issues.push({ level: 'warn', text: `A2A CG ${c.in.toFixed(2)} in is OUTSIDE the envelope (${c.min.toFixed(2)}–${c.max.toFixed(2)} in). Fix the load distribution before flight.` });
+      }
+    } else {
+      d.issues.push({ level: 'info', text: `Loaded aircraft "${s.title || '?'}" is not a supported A2A type (Comanche / Aerostar) — load sheet unavailable.` });
     }
-    // fuel plan
-    let fuelTarget = null, source = null, sbFuel = null;
-    if (sb.ofp && sb.ofp.planRampLbs && sb.match) {
-      const lpg = Number(s.lbsPerGal) > 4 ? Number(s.lbsPerGal) : COMANCHE.lbsPerGal;
-      sbFuel = round1(Math.min(COMANCHE.totalCapGal, sb.ofp.planRampLbs / lpg));
-      fuelTarget = sbFuel; source = 'simbrief';
-    }
-    const est = estimateTripFuelGal(fp, s);
-    if (fuelTarget == null && est) { fuelTarget = est.gal; source = 'estimate'; }
-    d.fuel = { targetGal: fuelTarget, source, simbriefGal: sbFuel, estimate: est, split: fuelTarget != null ? splitFuel(fuelTarget) : null };
-    // issue flags
-    const onGround = s.onGround === true;
     if (state.report.accuDirty) {
       d.issues.push({ level: 'warn', text: 'Asobo crash report shows Accusim.wasm Dirty (an earlier WASM fault). If the tablet shows numbers that OnAir does not see, exit to menu and reload the flight.' });
     }
-    if (d.isComanche === false) d.issues.push({ level: 'info', text: `Loaded aircraft title does not look like the Comanche: "${s.title}"` });
   }
   if (o.tracking && o.tracking.blocked && o.tracking.hint) {
     d.issues.push({ level: 'warn', text: 'OnAir: ' + o.tracking.hint });
@@ -480,7 +654,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname === '/api/state') {
     computeDerived();
-    return sendJson(res, 200, { now: state.now, sim: state.sim, onair: state.onair, simbrief: state.simbrief, report: state.report, derived: state.derived, comanche: COMANCHE });
+    return sendJson(res, 200, { now: state.now, sim: state.sim, onair: state.onair, simbrief: state.simbrief, report: state.report, derived: state.derived, profiles: PROFILE_LIST.map((p) => p.id) });
   }
   if (url.pathname === '/api/refresh-simbrief') { refreshSimbrief(true).finally(() => sendJson(res, 200, { ok: true, simbrief: state.simbrief })); return; }
   if (url.pathname === '/api/efb-log') {
@@ -488,11 +662,11 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, { ok: true });
   }
   if (url.pathname === '/' || url.pathname === '/index.html') {
-    try {
-      const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'));
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      res.end(html);
-    } catch (e) { res.writeHead(500); res.end('missing dashboard'); }
+    let html = null;
+    try { html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html')); }
+    catch (_) { if (EMBEDDED_DASHBOARD) html = Buffer.from(EMBEDDED_DASHBOARD); }
+    if (html) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html); }
+    else { res.writeHead(500); res.end('missing dashboard'); }
     return;
   }
   res.writeHead(404); res.end('not found');
@@ -503,3 +677,16 @@ server.listen(PORT, '127.0.0.1', () => {
 
 process.on('uncaughtException', (e) => { console.error('[bridge] uncaught:', e && e.stack || e); });
 process.on('unhandledRejection', (e) => { console.error('[bridge] unhandled:', e && e.stack || e); });
+
+if (AUTOSTART) {
+  // Launched by MSFS via EXE.xml: no point outliving the sim.
+  let everConnected = false, lastSeen = Date.now();
+  setInterval(() => {
+    if (state.sim.connected) { everConnected = true; lastSeen = Date.now(); return; }
+    const idle = Date.now() - lastSeen;
+    if ((everConnected && idle > 60000) || (!everConnected && idle > 20 * 60000)) {
+      console.log('[bridge] sim gone — autostart instance exiting');
+      process.exit(0);
+    }
+  }, 5000);
+}
