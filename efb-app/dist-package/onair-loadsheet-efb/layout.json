@@ -1,0 +1,24 @@
+{
+  "content": [
+    {
+      "path": "ContentInfo/onair-loadsheet-efb/Thumbnail.jpg",
+      "size": 8108,
+      "date": 134428032000000000
+    },
+    {
+      "path": "html_ui/efb_ui/efb_apps/OnAirLoadsheetApp/Assets/app-icon.svg",
+      "size": 343,
+      "date": 134428032000000000
+    },
+    {
+      "path": "html_ui/efb_ui/efb_apps/OnAirLoadsheetApp/OnAirLoadsheetApp.css",
+      "size": 4838,
+      "date": 134428032000000000
+    },
+    {
+      "path": "html_ui/efb_ui/efb_apps/OnAirLoadsheetApp/OnAirLoadsheetApp.js",
+      "size": 130994,
+      "date": 134428032000000000
+    }
+  ]
+}

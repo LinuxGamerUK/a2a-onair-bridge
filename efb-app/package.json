@@ -1,0 +1,17 @@
+{
+  "name": "onair-loadsheet-efb-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MSFS 2024 EFB app: OnAir -> A2A Comanche load sheet",
+  "scripts": {
+    "build": "node build.mjs",
+    "package": "node build-package.mjs"
+  },
+  "dependencies": {
+    "@microsoft/msfs-efb-api": "1.0.2",
+    "@microsoft/msfs-sdk": "2.3.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+efb-app/node_modules/
+efb-app/dist/
+*.log
+*.tgz
+state*.json
+.DS_Store
+Thumbs.db
