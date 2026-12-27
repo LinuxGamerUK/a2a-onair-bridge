@@ -27,6 +27,11 @@ Nothing is written to MSFS, OnAir or SimBrief.
 
 ## Install (Windows — no Node needed)
 
+> **Platform support:** tested with the **Steam (PC) version** of Microsoft
+> Flight Simulator 2024. The **Microsoft Store / Xbox Game Pass (PC)** version
+> is not tested yet — support is planned / coming soon (the installer already
+> tries the Store paths, but it hasn't been verified against a Store install).
+
 1. Download `OnAirLoadSheet-Setup-<version>.exe` from **Releases**.
 2. Run it. Per-user, no admin needed. It:
    - copies the **OnAir Loadsheet** EFB package into the sim's Community
