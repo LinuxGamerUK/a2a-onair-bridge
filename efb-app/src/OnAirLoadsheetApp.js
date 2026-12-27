@@ -4,6 +4,16 @@ import { App, AppView, AppBootMode, AppSuspendMode, Efb } from '@microsoft/msfs-
 const BASE_URL = 'coui://html_ui/efb_ui/efb_apps/OnAirLoadsheetApp';
 const API_URL = 'http://127.0.0.1:8791/api/state';
 
+// diagnostic beacon -> local bridge log (/api/efb-log)
+function efbLog(stage, msg) {
+  try {
+    var x = new XMLHttpRequest();
+    x.open('GET', 'http://127.0.0.1:8791/api/efb-log?s=' + encodeURIComponent(stage) + '&m=' + encodeURIComponent(String(msg == null ? '' : msg)), true);
+    x.send();
+  } catch (e) { /* ignore */ }
+}
+efbLog('module', 'loaded');
+
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (v, d = 1) => (v == null || Number.isNaN(Number(v))) ? '—' : Number(v).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
 const round1 = (x) => Math.round(x * 10) / 10;
@@ -133,6 +143,15 @@ class LoadsheetPage extends DisplayComponent {
     this._inFlight = false;
   }
 
+  // EFB AppViewService lifecycle hooks — it calls entry.ref.onOpen()/onResume()/
+  // onPause()/onClose() unconditionally when a page opens/closes. Without these
+  // the view stack threw "entry.ref.onOpen is not a function": black page + dead EFB.
+  onOpen() {}
+  onClose() {}
+  onResume() {}
+  onPause() {}
+  onUpdate() {}
+
   onAfterRender(node) {
     super.onAfterRender(node);
     if (this._timer) clearInterval(this._timer);
@@ -191,6 +210,7 @@ class OnAirLoadsheetApp extends App {
     super();
     this.BootMode = AppBootMode.COLD;
     this.SuspendMode = AppSuspendMode.SLEEP;
+    efbLog('ctor', 'new app');
   }
 
   get name() { return 'OnAir Loadsheet'; }
@@ -198,11 +218,16 @@ class OnAirLoadsheetApp extends App {
   get icon() { return `${BASE_URL}/Assets/app-icon.svg`; }
 
   async install() {
+    efbLog('install', 'start');
     try {
-      await Efb.loadCss(`${BASE_URL}/OnAirLoadsheetApp.css`);
+      await Promise.race([
+        Efb.loadCss(`${BASE_URL}/OnAirLoadsheetApp.css`),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
+      efbLog('install', 'css done');
     } catch (e) {
       // stylesheet already loaded or loadCss rejected — the app still works unstyled
-      console.warn('[OnAirLoadsheet] css:', e);
+      efbLog('install', 'css err ' + (e && e.message || e));
     }
   }
 
@@ -211,4 +236,22 @@ class OnAirLoadsheetApp extends App {
   }
 }
 
-Efb.use(OnAirLoadsheetApp);
+function registerLoadsheetApp() {
+  try {
+    efbLog('use', 'attempt efb=' + (typeof Efb) + ' bus=' + !!(Efb && Efb.bus));
+    Efb.use(OnAirLoadsheetApp);
+    efbLog('use', 'ok');
+    return true;
+  } catch (e) {
+    efbLog('use-err', e && (e.stack || e.message || String(e)));
+    return false;
+  }
+}
+
+if (!registerLoadsheetApp()) {
+  let tries = 0;
+  const timer = setInterval(() => {
+    tries += 1;
+    if (registerLoadsheetApp() || tries >= 40) clearInterval(timer);
+  }, 500);
+}

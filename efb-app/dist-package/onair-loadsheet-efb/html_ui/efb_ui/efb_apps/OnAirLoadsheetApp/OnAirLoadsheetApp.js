@@ -5,6 +5,7 @@
   var __getOwnPropNames = Object.getOwnPropertyNames;
   var __getProtoOf = Object.getPrototypeOf;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __name = (target, value2) => __defProp(target, "name", { value: value2, configurable: true });
   var __commonJS = (cb, mod) => function __require() {
     return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
   };
@@ -28,7 +29,14 @@
   // src/msfs-sdk-shim.js
   var require_msfs_sdk_shim = __commonJS({
     "src/msfs-sdk-shim.js"(exports, module) {
-      module.exports = globalThis.msfssdk;
+      try {
+        __b = new XMLHttpRequest();
+        __b.open("GET", "http://127.0.0.1:8791/api/efb-log?s=shim&m=" + encodeURIComponent("msfssdk=" + typeof msfssdk), true);
+        __b.send();
+      } catch (e) {
+      }
+      var __b;
+      module.exports = msfssdk;
     }
   });
 
@@ -43,8 +51,8 @@
   var __getOwnPropSymbols = Object.getOwnPropertySymbols;
   var __hasOwnProp2 = Object.prototype.hasOwnProperty;
   var __propIsEnum = Object.prototype.propertyIsEnumerable;
-  var __defNormalProp = (obj, key, value2) => key in obj ? __defProp2(obj, key, { enumerable: true, configurable: true, writable: true, value: value2 }) : obj[key] = value2;
-  var __spreadValues = (a, b) => {
+  var __defNormalProp = /* @__PURE__ */ __name((obj, key, value2) => key in obj ? __defProp2(obj, key, { enumerable: true, configurable: true, writable: true, value: value2 }) : obj[key] = value2, "__defNormalProp");
+  var __spreadValues = /* @__PURE__ */ __name((a, b) => {
     for (var prop in b || (b = {}))
       if (__hasOwnProp2.call(b, prop))
         __defNormalProp(a, prop, b[prop]);
@@ -54,8 +62,8 @@
           __defNormalProp(a, prop, b[prop]);
       }
     return a;
-  };
-  var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+  }, "__spreadValues");
+  var __spreadProps = /* @__PURE__ */ __name((a, b) => __defProps(a, __getOwnPropDescs(b)), "__spreadProps");
   var AppBootMode = /* @__PURE__ */ ((AppBootMode2) => {
     AppBootMode2[AppBootMode2["COLD"] = 0] = "COLD";
     AppBootMode2[AppBootMode2["WARM"] = 1] = "WARM";
@@ -67,7 +75,7 @@
     AppSuspendMode2[AppSuspendMode2["TERMINATE"] = 1] = "TERMINATE";
     return AppSuspendMode2;
   })(AppSuspendMode || {});
-  var App = class {
+  var _App = class _App {
     constructor() {
       this._isInstalled = false;
       this._isReady = false;
@@ -81,7 +89,7 @@
      * @internal
      */
     async _install(props) {
-      var _a;
+      var _a11;
       if (this._isInstalled) {
         return Promise.reject("App already installed.");
       }
@@ -91,7 +99,7 @@
       this._efbSettingsManager = props.efbSettingsManager;
       this._notificationManager = props.notificationManager;
       this._onboardingManager = props.onboardingManager;
-      this._favoriteIndex = (_a = props.favoriteIndex) != null ? _a : -1;
+      this._favoriteIndex = (_a11 = props.favoriteIndex) != null ? _a11 : -1;
       this.options = props.options;
       await this.install(props);
       this._isReady = true;
@@ -174,9 +182,12 @@
       this._favoriteIndex = index2;
     }
   };
+  __name(_App, "App");
+  var App = _App;
   function isVNode(object) {
     return "instance" in object && "props" in object && "children" in object;
   }
+  __name(isVNode, "isVNode");
   function toClassProp(classProp) {
     if (classProp === void 0) {
       return classProp;
@@ -191,6 +202,7 @@
       return __spreadProps(__spreadValues({}, stack), { [el]: true });
     }, {});
   }
+  __name(toClassProp, "toClassProp");
   function mergeClassProp(baseProp, ...args) {
     const mergedClassProp = Object.assign({}, toClassProp(baseProp));
     for (const arg of args) {
@@ -198,13 +210,16 @@
     }
     return mergedClassProp;
   }
+  __name(mergeClassProp, "mergeClassProp");
   function where(value2) {
     return (input) => value2 === input;
   }
+  __name(where, "where");
   function toString() {
     return (input) => input.toString();
   }
-  var _FlightPhaseManager = class __FlightPhaseManager {
+  __name(toString, "toString");
+  var __FlightPhaseManager = class __FlightPhaseManager {
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     constructor() {
       this._flightPhase = import_msfs_sdk.Subject.create(
@@ -230,8 +245,8 @@
      * @internal
      */
     setBus(bus) {
-      var _a;
-      (_a = this.onFlightPhaseStateChangedSubscription) == null ? void 0 : _a.destroy();
+      var _a11;
+      (_a11 = this.onFlightPhaseStateChangedSubscription) == null ? void 0 : _a11.destroy();
       this.onFlightPhaseStateChangedSubscription = bus.on("FlightPhaseChanged", (flightPhase) => {
         switch (flightPhase) {
           case "PREFLIGHT_RTC":
@@ -340,8 +355,10 @@
       );
     }
   };
+  __name(__FlightPhaseManager, "_FlightPhaseManager");
+  var _FlightPhaseManager = __FlightPhaseManager;
   var FlightPhaseManager = _FlightPhaseManager.instance;
-  var _GameModeManager = class __GameModeManager {
+  var __GameModeManager = class __GameModeManager {
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     constructor() {
       this._gameMode = import_msfs_sdk.Subject.create(
@@ -379,8 +396,8 @@
      * @internal
      */
     setBus(bus) {
-      var _a;
-      (_a = this.onGameModeChangedSubscription) == null ? void 0 : _a.destroy();
+      var _a11;
+      (_a11 = this.onGameModeChangedSubscription) == null ? void 0 : _a11.destroy();
       this.onGameModeChangedSubscription = bus.on("GameModeChanged", (gameMode) => {
         switch (gameMode) {
           case "":
@@ -423,13 +440,15 @@
       });
     }
   };
+  __name(__GameModeManager, "_GameModeManager");
+  var _GameModeManager = __GameModeManager;
   var GameModeManager = _GameModeManager.instance;
   Blob.prototype.arrayBuffer = function() {
     return new Promise((resolve, reject) => {
       const fileReader = new FileReader();
       fileReader.onload = function(event) {
-        var _a;
-        const arrayBuffer = (_a = event.target) == null ? void 0 : _a.result;
+        var _a11;
+        const arrayBuffer = (_a11 = event.target) == null ? void 0 : _a11.result;
         if (typeof arrayBuffer === "string" || arrayBuffer === null || arrayBuffer === void 0) {
           reject("ArrayBuffer is null");
           return;
@@ -445,20 +464,24 @@
   function isPromise(value2) {
     return value2 instanceof Promise;
   }
+  __name(isPromise, "isPromise");
   function toPromise(value2) {
     return isPromise(value2) ? value2 : Promise.resolve(value2);
   }
+  __name(toPromise, "toPromise");
   function checkUserSetting(setting, type) {
     if (!Object.values(type).includes(setting.get())) {
       setting.resetToDefault();
     }
   }
+  __name(checkUserSetting, "checkUserSetting");
   var basicFormatter = import_msfs_sdk.NumberFormatter.create({
     maxDigits: 0,
     forceDecimalZeroes: false,
     nanString: "-"
   });
-  var _UnitFormatter = class _UnitFormatter2 {
+  var _a;
+  var _UnitFormatter = (_a = class {
     /**
      * Creates a function which formats measurement units to strings representing their abbreviated names.
      * @param defaultString The string to output when the input unit cannot be formatted. Defaults to the empty string.
@@ -466,30 +489,30 @@
      * @returns A function which formats measurement units to strings representing their abbreviated names.
      */
     static create(defaultString = "", charCase = "normal") {
-      var _a, _b;
+      var _a11, _b;
       switch (charCase) {
         case "upper":
-          (_a = _UnitFormatter2.UNIT_TEXT_UPPER) != null ? _a : _UnitFormatter2.UNIT_TEXT_UPPER = _UnitFormatter2.createUpperCase();
+          (_a11 = _a.UNIT_TEXT_UPPER) != null ? _a11 : _a.UNIT_TEXT_UPPER = _a.createUpperCase();
           return (unit) => {
-            var _a2, _b2;
+            var _a22, _b2;
             return (
               // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              (_b2 = (_a2 = _UnitFormatter2.UNIT_TEXT_UPPER[unit.family]) == null ? void 0 : _a2[unit.name]) != null ? _b2 : defaultString
+              (_b2 = (_a22 = _a.UNIT_TEXT_UPPER[unit.family]) == null ? void 0 : _a22[unit.name]) != null ? _b2 : defaultString
             );
           };
         case "lower":
-          (_b = _UnitFormatter2.UNIT_TEXT_LOWER) != null ? _b : _UnitFormatter2.UNIT_TEXT_LOWER = _UnitFormatter2.createLowerCase();
+          (_b = _a.UNIT_TEXT_LOWER) != null ? _b : _a.UNIT_TEXT_LOWER = _a.createLowerCase();
           return (unit) => {
-            var _a2, _b2;
+            var _a22, _b2;
             return (
               // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-              (_b2 = (_a2 = _UnitFormatter2.UNIT_TEXT_LOWER[unit.family]) == null ? void 0 : _a2[unit.name]) != null ? _b2 : defaultString
+              (_b2 = (_a22 = _a.UNIT_TEXT_LOWER[unit.family]) == null ? void 0 : _a22[unit.name]) != null ? _b2 : defaultString
             );
           };
         default:
           return (unit) => {
-            var _a2, _b2;
-            return (_b2 = (_a2 = _UnitFormatter2.UNIT_TEXT[unit.family]) == null ? void 0 : _a2[unit.name]) != null ? _b2 : defaultString;
+            var _a22, _b2;
+            return (_b2 = (_a22 = _a.UNIT_TEXT[unit.family]) == null ? void 0 : _a22[unit.name]) != null ? _b2 : defaultString;
           };
       }
     }
@@ -499,8 +522,8 @@
      */
     static createLowerCase() {
       const lower = {};
-      for (const family in _UnitFormatter2.UNIT_TEXT) {
-        const familyText = _UnitFormatter2.UNIT_TEXT[family];
+      for (const family in _a.UNIT_TEXT) {
+        const familyText = _a.UNIT_TEXT[family];
         lower[family] = {};
         for (const unit in familyText) {
           lower[family][unit] = familyText[unit].toLowerCase();
@@ -514,8 +537,8 @@
      */
     static createUpperCase() {
       const upper = {};
-      for (const family in _UnitFormatter2.UNIT_TEXT) {
-        const familyText = _UnitFormatter2.UNIT_TEXT[family];
+      for (const family in _a.UNIT_TEXT) {
+        const familyText = _a.UNIT_TEXT[family];
         upper[family] = {};
         for (const unit in familyText) {
           upper[family][unit] = familyText[unit].toUpperCase();
@@ -529,9 +552,9 @@
      * @returns A mapping of unit family and name to text used by UnitFormatter to format units.
      */
     static getUnitTextMap() {
-      return _UnitFormatter2.UNIT_TEXT;
+      return _a.UNIT_TEXT;
     }
-  };
+  }, __name(_a, "_UnitFormatter"), _a);
   _UnitFormatter.UNIT_TEXT = {
     [import_msfs_sdk.UnitFamily.Distance]: {
       [import_msfs_sdk.UnitType.METER.name]: "M",
@@ -590,7 +613,8 @@
   function value(arg) {
     return typeof arg === "function" ? arg() : arg;
   }
-  var AppContainer = class extends import_msfs_sdk.DisplayComponent {
+  __name(value, "value");
+  var _AppContainer = class _AppContainer extends import_msfs_sdk.DisplayComponent {
     constructor() {
       super(...arguments);
       this.appMainRef = import_msfs_sdk.FSComponent.createRef();
@@ -604,7 +628,9 @@
       return /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("div", { ref: this.appMainRef, class: `app-container` }, /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent(DefaultAppViewStackContainer, { ref: this.appStackRef }));
     }
   };
-  var DefaultAppViewStackContainer = class extends import_msfs_sdk.DisplayComponent {
+  __name(_AppContainer, "AppContainer");
+  var AppContainer = _AppContainer;
+  var _DefaultAppViewStackContainer = class _DefaultAppViewStackContainer extends import_msfs_sdk.DisplayComponent {
     constructor() {
       super(...arguments);
       this.rootRef = import_msfs_sdk.FSComponent.createRef();
@@ -616,6 +642,8 @@
       return /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("div", { ref: this.rootRef, class: mergeClassProp("app-view-stack", this.props.class) });
     }
   };
+  __name(_DefaultAppViewStackContainer, "DefaultAppViewStackContainer");
+  var DefaultAppViewStackContainer = _DefaultAppViewStackContainer;
   function Memoize(args) {
     let hashFunction;
     let duration;
@@ -633,6 +661,7 @@
       }
     };
   }
+  __name(Memoize, "Memoize");
   var clearCacheTagsMap = /* @__PURE__ */ new Map();
   function getNewFunction(originalMethod, hashFunction, duration = 0, tags) {
     const propMapName = Symbol(`__memoized_map__`);
@@ -696,6 +725,7 @@
       return returnedValue;
     };
   }
+  __name(getNewFunction, "getNewFunction");
   var GamepadEvents = /* @__PURE__ */ ((GamepadEvents2) => {
     GamepadEvents2["JOYSTICK_LEFT_X_AXIS"] = "JOYSTICK_LEFT_X_AXIS";
     GamepadEvents2["JOYSTICK_LEFT_Y_AXIS"] = "JOYSTICK_LEFT_Y_AXIS";
@@ -711,11 +741,12 @@
     GamepadEvents2["JOYDIR_DOWN"] = "JOYDIR_DOWN";
     return GamepadEvents2;
   })(GamepadEvents || {});
-  var _InputsListener = class _InputsListener2 extends ViewListener.ViewListener {
+  var _a2;
+  var _InputsListener = (_a2 = class extends ViewListener.ViewListener {
     static addInputChangeCallback(context, action, callback) {
       const idWatcher = "InputWatcher_" + context + "_" + action + "_" + import_msfs_sdk.UUID.GenerateUuid();
-      _InputsListener2.inputsListener.trigger("ADD_INPUT_WATCHER", idWatcher, context, action);
-      _InputsListener2.inputsListener.on("InputListener.InputChange", (id, down) => {
+      _a2.inputsListener.trigger("ADD_INPUT_WATCHER", idWatcher, context, action);
+      _a2.inputsListener.on("InputListener.InputChange", (id, down) => {
         if (id === idWatcher) {
           callback(down);
         }
@@ -723,24 +754,25 @@
       return idWatcher;
     }
     static removeInputChangeCallback(id) {
-      _InputsListener2.inputsListener.trigger("REMOVE_INPUT_WATCHER", id);
+      _a2.inputsListener.trigger("REMOVE_INPUT_WATCHER", id);
     }
-  };
+  }, __name(_a2, "_InputsListener"), _a2);
   _InputsListener.isLoaded = import_msfs_sdk.Subject.create(false);
   _InputsListener.inputsListener = RegisterViewListener(
     "JS_LISTENER_INPUTS",
     () => _InputsListener.isLoaded.set(true)
   );
   var InputsListener = _InputsListener;
-  var _GamepadUiComponent = class _GamepadUiComponent2 extends import_msfs_sdk.DisplayComponent {
+  var _a3;
+  var _GamepadUiComponent = (_a3 = class extends import_msfs_sdk.DisplayComponent {
     constructor() {
-      var _a, _b;
+      var _a11, _b;
       super(...arguments);
       this._gamepadUiSubs = [];
       this.gamepadUiComponentRef = import_msfs_sdk.FSComponent.createRef();
       this._nextHandler = import_msfs_sdk.Subject.create(void 0);
       this.nextHandler = this._nextHandler;
-      this.disabled = import_msfs_sdk.SubscribableUtils.toSubscribable((_a = this.props.disabled) != null ? _a : false, true);
+      this.disabled = import_msfs_sdk.SubscribableUtils.toSubscribable((_a11 = this.props.disabled) != null ? _a11 : false, true);
       this.visible = import_msfs_sdk.SubscribableUtils.toSubscribable((_b = this.props.visible) != null ? _b : true, true);
       this.componentClickListener = this.handleComponentClick.bind(this);
     }
@@ -817,13 +849,13 @@
     toggleFocus(value2) {
       if (value2 !== void 0) {
         if (value2 === true) {
-          this.gamepadUiComponentRef.instance.classList.add(_GamepadUiComponent2.FOCUS_CLASS);
+          this.gamepadUiComponentRef.instance.classList.add(_a3.FOCUS_CLASS);
         } else {
-          this.gamepadUiComponentRef.instance.classList.remove(_GamepadUiComponent2.FOCUS_CLASS);
+          this.gamepadUiComponentRef.instance.classList.remove(_a3.FOCUS_CLASS);
         }
         return;
       }
-      this.gamepadUiComponentRef.instance.classList.toggle(_GamepadUiComponent2.FOCUS_CLASS);
+      this.gamepadUiComponentRef.instance.classList.toggle(_a3.FOCUS_CLASS);
     }
     getComponentRect() {
       return this.gamepadUiComponentRef.instance.getBoundingClientRect();
@@ -833,10 +865,10 @@
       window.removeEventListener("click", this.componentClickListener);
       super.destroy();
     }
-  };
+  }, __name(_a3, "_GamepadUiComponent"), _a3);
   _GamepadUiComponent.FOCUS_CLASS = "focus";
   var GamepadUiComponent = _GamepadUiComponent;
-  var GamepadUiParser = class {
+  var _GamepadUiParser = class _GamepadUiParser {
     constructor() {
       this.gamepadUiViewVNode = null;
     }
@@ -863,12 +895,12 @@
       this.goDir("LEFT");
     }
     pushButtonA() {
-      var _a;
-      (_a = this.currentElement) == null ? void 0 : _a.instance.onButtonAPressed();
+      var _a11;
+      (_a11 = this.currentElement) == null ? void 0 : _a11.instance.onButtonAPressed();
     }
     pushButtonB() {
-      var _a;
-      (_a = this.currentElement) == null ? void 0 : _a.instance.onButtonBPressed();
+      var _a11;
+      (_a11 = this.currentElement) == null ? void 0 : _a11.instance.onButtonBPressed();
     }
     goDir(dir) {
       const HTMLElementList = this.parseDOM();
@@ -994,7 +1026,9 @@
       return Math.abs(rect2[side] - rect1[side]);
     }
   };
-  var UiView = class extends import_msfs_sdk.DisplayComponent {
+  __name(_GamepadUiParser, "GamepadUiParser");
+  var GamepadUiParser = _GamepadUiParser;
+  var _UiView = class _UiView extends import_msfs_sdk.DisplayComponent {
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     onOpen() {
     }
@@ -1014,7 +1048,9 @@
       super.destroy();
     }
   };
-  var GamepadUiView = class extends UiView {
+  __name(_UiView, "UiView");
+  var UiView = _UiView;
+  var _GamepadUiView = class _GamepadUiView extends UiView {
     constructor() {
       super(...arguments);
       this.gamepadUiViewRef = import_msfs_sdk.FSComponent.createRef();
@@ -1059,6 +1095,8 @@
       }
     }
   };
+  __name(_GamepadUiView, "GamepadUiView");
+  var GamepadUiView = _GamepadUiView;
   var ViewBootMode = /* @__PURE__ */ ((ViewBootMode2) => {
     ViewBootMode2[ViewBootMode2["COLD"] = 0] = "COLD";
     ViewBootMode2[ViewBootMode2["HOT"] = 1] = "HOT";
@@ -1073,7 +1111,7 @@
     BootMode: ViewBootMode.COLD,
     SuspendMode: ViewSuspendMode.SLEEP
   };
-  var AppViewService = class {
+  var _AppViewService = class _AppViewService {
     constructor(bus) {
       this.registeredUiViewEntries = /* @__PURE__ */ new Map();
       this.appViewStack = [];
@@ -1098,24 +1136,24 @@
       );
     }
     onOpen() {
-      var _a, _b;
+      var _a11, _b;
       this.goHomeSub.resume();
-      (_b = (_a = this.activeUiViewEntry) == null ? void 0 : _a.ref) == null ? void 0 : _b.onOpen();
+      (_b = (_a11 = this.activeUiViewEntry) == null ? void 0 : _a11.ref) == null ? void 0 : _b.onOpen();
     }
     onClose() {
-      var _a, _b;
+      var _a11, _b;
       this.goHomeSub.pause();
-      (_b = (_a = this.activeUiViewEntry) == null ? void 0 : _a.ref) == null ? void 0 : _b.onClose();
+      (_b = (_a11 = this.activeUiViewEntry) == null ? void 0 : _a11.ref) == null ? void 0 : _b.onClose();
     }
     onResume() {
-      var _a, _b;
+      var _a11, _b;
       this.goHomeSub.resume();
-      (_b = (_a = this.activeUiViewEntry) == null ? void 0 : _a.ref) == null ? void 0 : _b.onResume();
+      (_b = (_a11 = this.activeUiViewEntry) == null ? void 0 : _a11.ref) == null ? void 0 : _b.onResume();
     }
     onPause() {
-      var _a, _b;
+      var _a11, _b;
       this.goHomeSub.pause();
-      (_b = (_a = this.activeUiViewEntry) == null ? void 0 : _a.ref) == null ? void 0 : _b.onPause();
+      (_b = (_a11 = this.activeUiViewEntry) == null ? void 0 : _a11.ref) == null ? void 0 : _b.onPause();
     }
     /**
      * Registers and renders a view (page or popup) to be opened by the service.
@@ -1157,7 +1195,7 @@
       return this.registerView(key, "popup", vNodeFactory, options);
     }
     async killView(viewEntry) {
-      var _a;
+      var _a11;
       if (viewEntry.isInit === false) {
         return;
       }
@@ -1165,7 +1203,7 @@
         throw new Error("You must close your view before killing it");
       }
       viewEntry.isInit = false;
-      (_a = viewEntry.ref) == null ? void 0 : _a.destroy();
+      (_a11 = viewEntry.ref) == null ? void 0 : _a11.destroy();
       viewEntry.containerRef.instance.destroy();
       viewEntry.ref = null;
       viewEntry.containerRef = import_msfs_sdk.FSComponent.createRef();
@@ -1182,14 +1220,14 @@
      * @param shouldOpen opens the view on initialization, defaults to false
      */
     initViewEntry(entry, shouldOpen = false) {
-      var _a;
+      var _a11;
       if (entry.isInit) {
         return;
       }
       entry.isInit = true;
       entry.vNode = value(entry.vNode);
       entry.ref = entry.vNode.instance;
-      (_a = this.appViewRef) == null ? void 0 : _a.renderView(
+      (_a11 = this.appViewRef) == null ? void 0 : _a11.renderView(
         /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent(
           AppViewWrapper,
           {
@@ -1208,10 +1246,10 @@
      * Destroys every view in registered view entries and resets the view stack.
      */
     unload() {
-      var _a;
+      var _a11;
       this.registeredUiViewPromises = [];
       for (const viewEntry of this.registeredUiViewEntries.values()) {
-        (_a = viewEntry.ref) == null ? void 0 : _a.destroy();
+        (_a11 = viewEntry.ref) == null ? void 0 : _a11.destroy();
       }
       this.registeredUiViewEntries.clear();
       this.appViewStack.splice(0, this.appViewStack.length);
@@ -1251,9 +1289,9 @@
      * @param page Page to close
      */
     handleCloseView(page) {
-      var _a;
+      var _a11;
       if (!page) return;
-      (_a = page.ref) == null ? void 0 : _a.onPause();
+      (_a11 = page.ref) == null ? void 0 : _a11.onPause();
       this.eventListener.pause.forEach((e) => e.key === page.key && e.callback(page));
       page.isVisible.set(false);
       this._currentUiView.set(null);
@@ -1266,9 +1304,9 @@
      * @param page Page to open
      */
     handleOpenView(page) {
-      var _a;
+      var _a11;
       if (!page) return;
-      (_a = page.ref) == null ? void 0 : _a.onResume();
+      (_a11 = page.ref) == null ? void 0 : _a11.onResume();
       this.eventListener.resume.forEach((e) => e.key === page.key && e.callback(page));
       page.isVisible.set(true);
       this._currentUiView.set(page);
@@ -1380,9 +1418,9 @@
      */
     update(time) {
       this.registeredUiViewEntries.forEach((UiView2) => {
-        var _a;
+        var _a11;
         if (UiView2.isInit && UiView2.isVisible.get()) {
-          (_a = UiView2.ref) == null ? void 0 : _a.onUpdate(time);
+          (_a11 = UiView2.ref) == null ? void 0 : _a11.onUpdate(time);
         }
       });
     }
@@ -1397,7 +1435,9 @@
       }
     }
   };
-  var AppViewWrapper = class extends import_msfs_sdk.DisplayComponent {
+  __name(_AppViewService, "AppViewService");
+  var AppViewService = _AppViewService;
+  var _AppViewWrapper = class _AppViewWrapper extends import_msfs_sdk.DisplayComponent {
     constructor() {
       super(...arguments);
       this.rootRef = import_msfs_sdk.FSComponent.createRef();
@@ -1422,32 +1462,34 @@
       );
     }
     destroy() {
-      var _a;
+      var _a11;
       const root = this.rootRef.getOrDefault();
       if (root !== null) {
-        (_a = root.parentNode) == null ? void 0 : _a.removeChild(root);
+        (_a11 = root.parentNode) == null ? void 0 : _a11.removeChild(root);
       }
       super.destroy();
     }
   };
+  __name(_AppViewWrapper, "AppViewWrapper");
+  var AppViewWrapper = _AppViewWrapper;
   var __defProp22 = Object.defineProperty;
   var __getOwnPropDesc2 = Object.getOwnPropertyDescriptor;
-  var __decorateClass = (decorators, target, key, kind) => {
+  var __decorateClass = /* @__PURE__ */ __name((decorators, target, key, kind) => {
     var result = __getOwnPropDesc2(target, key);
     for (var i = decorators.length - 1, decorator; i >= 0; i--)
       if (decorator = decorators[i])
         result = decorator(target, key, result) || result;
     if (result) __defProp22(target, key, result);
     return result;
-  };
-  var AppView = class extends import_msfs_sdk.DisplayComponent {
+  }, "__decorateClass");
+  var _AppView = class _AppView extends import_msfs_sdk.DisplayComponent {
     constructor(props) {
-      var _a;
+      var _a11;
       super(props);
       this.rootRef = import_msfs_sdk.FSComponent.createRef();
       this.pageKeyActions = /* @__PURE__ */ new Map();
       this._appViewService = props.appViewService || (props.bus ? new AppViewService(props.bus) : void 0);
-      this._bus = (_a = this._appViewService) == null ? void 0 : _a.bus;
+      this._bus = (_a11 = this._appViewService) == null ? void 0 : _a11.bus;
       this._unitsSettingManager = props.unitsSettingManager;
       this._efbSettingsManager = props.efbSettingsManager;
       this._notificationManager = props.notificationManager;
@@ -1505,37 +1547,37 @@
      * Called once when the view is opened for the first time.
      */
     onOpen() {
-      var _a;
-      (_a = this._appViewService) == null ? void 0 : _a.onOpen();
+      var _a11;
+      (_a11 = this._appViewService) == null ? void 0 : _a11.onOpen();
     }
     /**
      * Called once when the view is destroyed.
      */
     onClose() {
-      var _a;
-      (_a = this._appViewService) == null ? void 0 : _a.onClose();
+      var _a11;
+      (_a11 = this._appViewService) == null ? void 0 : _a11.onClose();
     }
     /**
      * Called each time the view is resumed.
      */
     onResume() {
-      var _a;
-      (_a = this._appViewService) == null ? void 0 : _a.onResume();
+      var _a11;
+      (_a11 = this._appViewService) == null ? void 0 : _a11.onResume();
     }
     /**
      * Called each time the view is closed.
      */
     onPause() {
-      var _a;
-      (_a = this._appViewService) == null ? void 0 : _a.onPause();
+      var _a11;
+      (_a11 = this._appViewService) == null ? void 0 : _a11.onPause();
     }
     /**
      * On Update loop - It update the `AppViewService` if it is used.
      * @param time in milliseconds
      */
     onUpdate(time) {
-      var _a;
-      (_a = this._appViewService) == null ? void 0 : _a.update(time);
+      var _a11;
+      (_a11 = this._appViewService) == null ? void 0 : _a11.update(time);
     }
     /**
      * Callback to register all views the app might use.
@@ -1547,8 +1589,8 @@
      * TODO : Need to be documented after Gamepad integration
      */
     routeGamepadInteractionEvent(gamepadEvent) {
-      var _a;
-      (_a = this._appViewService) == null ? void 0 : _a.routeGamepadInteractionEvent(gamepadEvent);
+      var _a11;
+      (_a11 = this._appViewService) == null ? void 0 : _a11.routeGamepadInteractionEvent(gamepadEvent);
     }
     /**
      * @internal
@@ -1592,20 +1634,22 @@
     }
     /** @inheritdoc */
     onAfterRender(node) {
-      var _a;
+      var _a11;
       super.onAfterRender(node);
       this.registerViews();
       if (this.defaultView) {
-        (_a = this._appViewService) == null ? void 0 : _a.initialize(this.defaultView);
+        (_a11 = this._appViewService) == null ? void 0 : _a11.initialize(this.defaultView);
       }
     }
     /** @internal */
     destroy() {
-      var _a;
-      (_a = this._appViewService) == null ? void 0 : _a.unload();
+      var _a11;
+      (_a11 = this._appViewService) == null ? void 0 : _a11.unload();
       super.destroy();
     }
   };
+  __name(_AppView, "AppView");
+  var AppView = _AppView;
   __decorateClass([
     Memoize()
   ], AppView.prototype, "appViewService");
@@ -1621,11 +1665,11 @@
   __decorateClass([
     Memoize()
   ], AppView.prototype, "onboardingManager");
-  var Button = class extends GamepadUiComponent {
+  var _Button = class _Button extends GamepadUiComponent {
     constructor() {
-      var _a, _b, _c, _d;
+      var _a11, _b, _c, _d;
       super(...arguments);
-      this.isButtonDisabled = import_msfs_sdk.SubscribableUtils.toSubscribable((_a = this.props.disabled) != null ? _a : false, true);
+      this.isButtonDisabled = import_msfs_sdk.SubscribableUtils.toSubscribable((_a11 = this.props.disabled) != null ? _a11 : false, true);
       this.isButtonHoverable = import_msfs_sdk.MappedSubject.create(
         ([isHoverable, isDisabled]) => {
           return isHoverable && !isDisabled;
@@ -1671,11 +1715,11 @@
       super.onAfterRender(node);
       if (this.props.callback) {
         this.gamepadUiComponentRef.instance.onclick = (event) => {
-          var _a;
+          var _a11;
           if (this.isButtonDisabled.get() === true) {
             return;
           }
-          (_a = this.props.callback) == null ? void 0 : _a.call(this, event);
+          (_a11 = this.props.callback) == null ? void 0 : _a11.call(this, event);
         };
       }
     }
@@ -1684,7 +1728,9 @@
       super.destroy();
     }
   };
-  var IconElement = class extends import_msfs_sdk.DisplayComponent {
+  __name(_Button, "Button");
+  var Button = _Button;
+  var _IconElement = class _IconElement extends import_msfs_sdk.DisplayComponent {
     constructor(props) {
       super(props);
       this.url = import_msfs_sdk.SubscribableUtils.toSubscribable(this.props.url, true);
@@ -1724,12 +1770,14 @@
       }, true);
     }
     destroy() {
-      var _a;
-      (_a = this.urlSub) == null ? void 0 : _a.destroy();
+      var _a11;
+      (_a11 = this.urlSub) == null ? void 0 : _a11.destroy();
       super.destroy();
     }
   };
-  var IconButton = class extends import_msfs_sdk.DisplayComponent {
+  __name(_IconElement, "IconElement");
+  var IconElement = _IconElement;
+  var _IconButton = class _IconButton extends import_msfs_sdk.DisplayComponent {
     iconRendering() {
       if (this.props.iconPath) {
         return /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent(IconElement, { url: this.props.iconPath });
@@ -1753,11 +1801,14 @@
       );
     }
   };
-  var _BearingDisplay = class _BearingDisplay2 extends import_msfs_sdk.AbstractNumberUnitDisplay {
+  __name(_IconButton, "IconButton");
+  var IconButton = _IconButton;
+  var _a4;
+  var _BearingDisplay = (_a4 = class extends import_msfs_sdk.AbstractNumberUnitDisplay {
     constructor() {
-      var _a;
+      var _a11;
       super(...arguments);
-      this.unitFormatter = (_a = this.props.unitFormatter) != null ? _a : _BearingDisplay2.DEFAULT_UNIT_FORMATTER;
+      this.unitFormatter = (_a11 = this.props.unitFormatter) != null ? _a11 : _a4.DEFAULT_UNIT_FORMATTER;
       this.unitTextBigDisplay = import_msfs_sdk.Subject.create("");
       this.unitTextSmallDisplay = import_msfs_sdk.Subject.create("");
       this.numberText = import_msfs_sdk.Subject.create("");
@@ -1805,11 +1856,11 @@
      * @param displayUnit The unit type in which to display the value.
      */
     updateUnitText(numberValue, displayUnit) {
-      _BearingDisplay2.unitTextCache[0] = "";
-      _BearingDisplay2.unitTextCache[1] = "";
-      this.unitFormatter(_BearingDisplay2.unitTextCache, displayUnit, numberValue);
-      this.unitTextBig.set(_BearingDisplay2.unitTextCache[0]);
-      this.unitTextSmall.set(_BearingDisplay2.unitTextCache[1]);
+      _a4.unitTextCache[0] = "";
+      _a4.unitTextCache[1] = "";
+      this.unitFormatter(_a4.unitTextCache, displayUnit, numberValue);
+      this.unitTextBig.set(_a4.unitTextCache[0]);
+      this.unitTextSmall.set(_a4.unitTextCache[1]);
     }
     /**
      * Updates whether this component's unit text spans are visible.
@@ -1828,18 +1879,18 @@
     }
     /** @inheritdoc */
     render() {
-      var _a;
-      return /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("div", { class: (_a = this.props.class) != null ? _a : "", style: "white-space: nowrap;" }, /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "bearing-num" }, this.numberText), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "bearing-unit", style: { display: this.unitTextBigDisplay } }, this.unitTextBig), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "bearing-unit-small", style: { display: this.unitTextSmallDisplay } }, this.unitTextSmall));
+      var _a11;
+      return /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("div", { class: (_a11 = this.props.class) != null ? _a11 : "", style: "white-space: nowrap;" }, /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "bearing-num" }, this.numberText), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "bearing-unit", style: { display: this.unitTextBigDisplay } }, this.unitTextBig), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "bearing-unit-small", style: { display: this.unitTextSmallDisplay } }, this.unitTextSmall));
     }
-  };
+  }, __name(_a4, "_BearingDisplay"), _a4);
   _BearingDisplay.DEFAULT_UNIT_FORMATTER = (out, unit) => {
     out[0] = "\xB0";
     out[1] = unit.isMagnetic() ? "" : "T";
   };
   _BearingDisplay.unitTextCache = ["", ""];
-  var Input = class extends GamepadUiComponent {
+  var _Input = class _Input extends GamepadUiComponent {
     constructor() {
-      var _a, _b;
+      var _a11, _b;
       super(...arguments);
       this.uuid = import_msfs_sdk.UUID.GenerateUuid();
       this.input_id = "";
@@ -1856,7 +1907,7 @@
       this.reloadLocalisation = this._reloadLocalisation.bind(this);
       this._isFocused = import_msfs_sdk.Subject.create(false);
       this.isFocused = this._isFocused;
-      this.placeholderKey = import_msfs_sdk.SubscribableUtils.toSubscribable((_a = this.props.placeholder) != null ? _a : "", true);
+      this.placeholderKey = import_msfs_sdk.SubscribableUtils.toSubscribable((_a11 = this.props.placeholder) != null ? _a11 : "", true);
       this.placeholderShown = import_msfs_sdk.Subject.create(true);
       this.placeholderTranslation = import_msfs_sdk.Subject.create(this.placeholderKey.get());
       this.hidePlaceholderOnFocus = (_b = this.props.hidePlaceholderOnFocus) != null ? _b : false;
@@ -1866,17 +1917,17 @@
       this.placeholderTranslation.notify();
     }
     onKeyDown(event) {
-      var _a, _b;
-      (_b = (_a = this.props).onKeyDown) == null ? void 0 : _b.call(_a, event);
+      var _a11, _b;
+      (_b = (_a11 = this.props).onKeyDown) == null ? void 0 : _b.call(_a11, event);
     }
     onKeyUp(event) {
-      var _a, _b;
-      (_b = (_a = this.props).onKeyUp) == null ? void 0 : _b.call(_a, event);
+      var _a11, _b;
+      (_b = (_a11 = this.props).onKeyUp) == null ? void 0 : _b.call(_a11, event);
     }
     onKeyPress(event) {
-      var _a, _b;
+      var _a11, _b;
       const keyCode = event.keyCode || event.which;
-      (_b = (_a = this.props).onKeyPress) == null ? void 0 : _b.call(_a, event);
+      (_b = (_a11 = this.props).onKeyPress) == null ? void 0 : _b.call(_a11, event);
       if (event.defaultPrevented) {
         return;
       }
@@ -1886,26 +1937,26 @@
       }
     }
     onInput() {
-      var _a;
+      var _a11;
       this.debounce.schedule(() => {
         const value2 = this.inputRef.instance.value;
         if (value2 === this.model.get()) {
           return;
         }
         this.model.set(value2);
-      }, (_a = this.props.debounceDuration) != null ? _a : 0);
+      }, (_a11 = this.props.debounceDuration) != null ? _a11 : 0);
     }
     onInputUpdated(value2) {
-      var _a, _b;
+      var _a11, _b;
       this.inputRef.instance.value = value2;
-      (_b = (_a = this.props).onInput) == null ? void 0 : _b.call(_a, this.inputRef.instance);
+      (_b = (_a11 = this.props).onInput) == null ? void 0 : _b.call(_a11, this.inputRef.instance);
       if (!this.hidePlaceholderOnFocus && value2.length === 0) {
         this.placeholderShown.set(true);
       }
     }
     onFocusIn() {
-      var _a, _b;
-      (_b = (_a = this.props).onFocusIn) == null ? void 0 : _b.call(_a);
+      var _a11, _b;
+      (_b = (_a11 = this.props).onFocusIn) == null ? void 0 : _b.call(_a11);
       this.input_id = InputsListener.addInputChangeCallback("MENU_CORE", "KEY_MENU_SR_BACK", (down) => {
         if (down) {
           this.inputRef.instance.blur();
@@ -1916,8 +1967,8 @@
       }
     }
     onFocusOut() {
-      var _a, _b;
-      (_b = (_a = this.props).onFocusOut) == null ? void 0 : _b.call(_a);
+      var _a11, _b;
+      (_b = (_a11 = this.props).onFocusOut) == null ? void 0 : _b.call(_a11);
       InputsListener.removeInputChangeCallback(this.input_id);
       if (this.hidePlaceholderOnFocus && this.inputRef.instance.value.length === 0) {
         this.placeholderShown.set(true);
@@ -2020,8 +2071,10 @@
       super.destroy();
     }
   };
+  __name(_Input, "Input");
+  var Input = _Input;
   var addIconPath = "coui://html_ui/efb_ui/efb_os/Assets/icons/NoMargin/Close.svg";
-  var TextBox = class extends GamepadUiComponent {
+  var _TextBox = class _TextBox extends GamepadUiComponent {
     constructor() {
       super(...arguments);
       this.subscriptions = [];
@@ -2052,30 +2105,30 @@
       };
     }
     _onDelete(event) {
-      var _a, _b;
+      var _a11, _b;
       event.preventDefault();
       this.hideDeleteTextButton.set(true);
       this.inputRef.instance.clearInput();
-      (_b = (_a = this.props).onDelete) == null ? void 0 : _b.call(_a);
+      (_b = (_a11 = this.props).onDelete) == null ? void 0 : _b.call(_a11);
       if (this.props.focusOnClear) {
         this.inputRef.instance.focus();
       }
     }
     onInput(input) {
-      var _a, _b;
-      (_b = (_a = this.props).onInput) == null ? void 0 : _b.call(_a, input);
+      var _a11, _b;
+      (_b = (_a11 = this.props).onInput) == null ? void 0 : _b.call(_a11, input);
       if (this.props.showDeleteIcon) {
         this.hideDeleteTextButton.set(input.value.trim().length === 0);
       }
     }
     onFocusIn() {
-      var _a, _b;
-      (_b = (_a = this.props).onFocusIn) == null ? void 0 : _b.call(_a);
+      var _a11, _b;
+      (_b = (_a11 = this.props).onFocusIn) == null ? void 0 : _b.call(_a11);
       this.gamepadUiComponentRef.instance.classList.add("textbox--focused");
     }
     onFocusOut() {
-      var _a, _b;
-      (_b = (_a = this.props).onFocusOut) == null ? void 0 : _b.call(_a);
+      var _a11, _b;
+      (_b = (_a11 = this.props).onFocusOut) == null ? void 0 : _b.call(_a11);
       this.gamepadUiComponentRef.instance.classList.remove("textbox--focused");
     }
     render() {
@@ -2132,7 +2185,7 @@
     }
     onAfterRender(node) {
       super.onAfterRender(node);
-      const prefixSuffixCb = (reference) => {
+      const prefixSuffixCb = /* @__PURE__ */ __name((reference) => {
         let previousNode = null;
         return (value2) => {
           if (previousNode) {
@@ -2153,7 +2206,7 @@
             reference.instance.innerText = value2;
           }
         };
-      };
+      }, "prefixSuffixCb");
       this.subscriptions.push(
         this.prefix.sub(prefixSuffixCb(this.prefixRef), true),
         this.suffix.sub(prefixSuffixCb(this.suffixRef), true)
@@ -2166,12 +2219,15 @@
       super.destroy();
     }
   };
-  var _UnitBox = class _UnitBox2 extends GamepadUiComponent {
+  __name(_TextBox, "TextBox");
+  var TextBox = _TextBox;
+  var _a5;
+  var _UnitBox = (_a5 = class extends GamepadUiComponent {
     constructor() {
-      var _a, _b;
+      var _a11, _b;
       super(...arguments);
       this.valueNumber = this.props.value;
-      this.unit = import_msfs_sdk.SubscribableUtils.toSubscribable((_a = this.props.unit) != null ? _a : null, true);
+      this.unit = import_msfs_sdk.SubscribableUtils.toSubscribable((_a11 = this.props.unit) != null ? _a11 : null, true);
       this.showUnitSuffix = import_msfs_sdk.SubscribableUtils.toSubscribable((_b = this.props.showSuffix) != null ? _b : true, true);
       this.valueText = import_msfs_sdk.Subject.create("0");
       this.subs = [];
@@ -2215,7 +2271,7 @@
       } else {
         this.valueText.set(this.valueText.get().includes(".") ? `${numberText}.` : numberText);
       }
-      const unitTexts = _UnitBox2.DEFAULT_UNIT_FORMATTER(displayUnit);
+      const unitTexts = _a5.DEFAULT_UNIT_FORMATTER(displayUnit);
       if (unitTexts === null) {
         this.suffixSmall.set("");
         this.suffixBig.set("");
@@ -2248,7 +2304,7 @@
             onFocusOut: this.props.onFocusOut,
             onInput: this.props.onInput,
             onKeyPress: this.props.onKeyPress,
-            charFilter: (char) => char >= "0" && char <= "9" || [",", "."].includes(char),
+            charFilter: /* @__PURE__ */ __name((char) => char >= "0" && char <= "9" || [",", "."].includes(char), "charFilter"),
             suffix: /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent(import_msfs_sdk.FSComponent.Fragment, null, /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", null, this.suffixSmall), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", null, this.suffixBig)),
             showSuffix: this.showUnitSuffix
           }
@@ -2280,11 +2336,11 @@
       this.subs.forEach((s) => s.destroy());
       super.destroy();
     }
-  };
+  }, __name(_a5, "_UnitBox"), _a5);
   _UnitBox.DEFAULT_UNIT_TEXT_MAP = _UnitBox.createDefaultUnitTextMap();
   _UnitBox.DEFAULT_UNIT_FORMATTER = (unit) => {
-    var _a;
-    const text = (_a = _UnitBox.DEFAULT_UNIT_TEXT_MAP[unit.family]) == null ? void 0 : _a[unit.name];
+    var _a11;
+    const text = (_a11 = _UnitBox.DEFAULT_UNIT_TEXT_MAP[unit.family]) == null ? void 0 : _a11[unit.name];
     if (text) {
       return text;
     }
@@ -2305,19 +2361,21 @@
       });
       return result;
     }
+    __name(getIndex, "getIndex");
     return (
       /** @class */
       (function() {
         function class_1() {
           this.__entries__ = [];
         }
+        __name(class_1, "class_1");
         Object.defineProperty(class_1.prototype, "size", {
           /**
            * @returns {boolean}
            */
-          get: function() {
+          get: /* @__PURE__ */ __name(function() {
             return this.__entries__.length;
-          },
+          }, "get"),
           enumerable: true,
           configurable: true
         });
@@ -2351,8 +2409,8 @@
           if (ctx === void 0) {
             ctx = null;
           }
-          for (var _i = 0, _a = this.__entries__; _i < _a.length; _i++) {
-            var entry = _a[_i];
+          for (var _i = 0, _a11 = this.__entries__; _i < _a11.length; _i++) {
+            var entry = _a11[_i];
             callback.call(ctx, entry[1], entry[0]);
           }
         };
@@ -2395,9 +2453,11 @@
         proxy();
       }
     }
+    __name(resolvePending, "resolvePending");
     function timeoutCallback() {
       requestAnimationFrame$1(resolvePending);
     }
+    __name(timeoutCallback, "timeoutCallback");
     function proxy() {
       var timeStamp = Date.now();
       if (leadingCall) {
@@ -2412,8 +2472,10 @@
       }
       lastCallTime = timeStamp;
     }
+    __name(proxy, "proxy");
     return proxy;
   }
+  __name(throttle, "throttle");
   var REFRESH_DELAY = 20;
   var transitionKeys = ["top", "right", "bottom", "left", "width", "height", "size", "weight"];
   var mutationObserverSupported = typeof MutationObserver !== "undefined";
@@ -2428,6 +2490,7 @@
         this.onTransitionEnd_ = this.onTransitionEnd_.bind(this);
         this.refresh = throttle(this.refresh.bind(this), REFRESH_DELAY);
       }
+      __name(ResizeObserverController2, "ResizeObserverController2");
       ResizeObserverController2.prototype.addObserver = function(observer) {
         if (!~this.observers_.indexOf(observer)) {
           this.observers_.push(observer);
@@ -2497,8 +2560,8 @@
         this.mutationEventsAdded_ = false;
         this.connected_ = false;
       };
-      ResizeObserverController2.prototype.onTransitionEnd_ = function(_a) {
-        var _b = _a.propertyName, propertyName = _b === void 0 ? "" : _b;
+      ResizeObserverController2.prototype.onTransitionEnd_ = function(_a11) {
+        var _b = _a11.propertyName, propertyName = _b === void 0 ? "" : _b;
         var isReflowProperty = transitionKeys.some(function(key) {
           return !!~propertyName.indexOf(key);
         });
@@ -2516,9 +2579,9 @@
       return ResizeObserverController2;
     })()
   );
-  var defineConfigurable = function(target, props) {
-    for (var _i = 0, _a = Object.keys(props); _i < _a.length; _i++) {
-      var key = _a[_i];
+  var defineConfigurable = /* @__PURE__ */ __name(function(target, props) {
+    for (var _i = 0, _a11 = Object.keys(props); _i < _a11.length; _i++) {
+      var key = _a11[_i];
       Object.defineProperty(target, key, {
         value: props[key],
         enumerable: false,
@@ -2527,15 +2590,16 @@
       });
     }
     return target;
-  };
-  var getWindowOf = function(target) {
+  }, "defineConfigurable");
+  var getWindowOf = /* @__PURE__ */ __name(function(target) {
     var ownerGlobal = target && target.ownerDocument && target.ownerDocument.defaultView;
     return ownerGlobal || global$1;
-  };
+  }, "getWindowOf");
   var emptyRect = createRectInit(0, 0, 0, 0);
   function toFloat(value2) {
     return parseFloat(value2) || 0;
   }
+  __name(toFloat, "toFloat");
   function getBordersSize(styles) {
     var positions = [];
     for (var _i = 1; _i < arguments.length; _i++) {
@@ -2546,6 +2610,7 @@
       return size + toFloat(value2);
     }, 0);
   }
+  __name(getBordersSize, "getBordersSize");
   function getPaddings(styles) {
     var positions = ["top", "right", "bottom", "left"];
     var paddings = {};
@@ -2556,10 +2621,12 @@
     }
     return paddings;
   }
+  __name(getPaddings, "getPaddings");
   function getSVGContentRect(target) {
     var bbox = target.getBBox();
     return createRectInit(0, 0, bbox.width, bbox.height);
   }
+  __name(getSVGContentRect, "getSVGContentRect");
   function getHTMLElementContentRect(target) {
     var clientWidth = target.clientWidth, clientHeight = target.clientHeight;
     if (!clientWidth && !clientHeight) {
@@ -2590,6 +2657,7 @@
     }
     return createRectInit(paddings.left, paddings.top, width, height);
   }
+  __name(getHTMLElementContentRect, "getHTMLElementContentRect");
   var isSVGGraphicsElement = (function() {
     if (typeof SVGGraphicsElement !== "undefined") {
       return function(target) {
@@ -2603,6 +2671,7 @@
   function isDocumentElement(target) {
     return target === getWindowOf(target).document.documentElement;
   }
+  __name(isDocumentElement, "isDocumentElement");
   function getContentRect(target) {
     if (!isBrowser) {
       return emptyRect;
@@ -2612,8 +2681,9 @@
     }
     return getHTMLElementContentRect(target);
   }
-  function createReadOnlyRect(_a) {
-    var x = _a.x, y = _a.y, width = _a.width, height = _a.height;
+  __name(getContentRect, "getContentRect");
+  function createReadOnlyRect(_a11) {
+    var x = _a11.x, y = _a11.y, width = _a11.width, height = _a11.height;
     var Constr = typeof DOMRectReadOnly !== "undefined" ? DOMRectReadOnly : Object;
     var rect = Object.create(Constr.prototype);
     defineConfigurable(rect, {
@@ -2628,9 +2698,11 @@
     });
     return rect;
   }
+  __name(createReadOnlyRect, "createReadOnlyRect");
   function createRectInit(x, y, width, height) {
     return { x, y, width, height };
   }
+  __name(createRectInit, "createRectInit");
   var ResizeObservation = (
     /** @class */
     (function() {
@@ -2640,6 +2712,7 @@
         this.contentRect_ = createRectInit(0, 0, 0, 0);
         this.target = target;
       }
+      __name(ResizeObservation2, "ResizeObservation2");
       ResizeObservation2.prototype.isActive = function() {
         var rect = getContentRect(this.target);
         this.contentRect_ = rect;
@@ -2661,6 +2734,7 @@
         var contentRect = createReadOnlyRect(rectInit);
         defineConfigurable(this, { target, contentRect });
       }
+      __name(ResizeObserverEntry2, "ResizeObserverEntry2");
       return ResizeObserverEntry2;
     })()
   );
@@ -2677,6 +2751,7 @@
         this.controller_ = controller;
         this.callbackCtx_ = callbackCtx;
       }
+      __name(ResizeObserverSPI2, "ResizeObserverSPI2");
       ResizeObserverSPI2.prototype.observe = function(target) {
         if (!arguments.length) {
           throw new TypeError("1 argument required, but only 0 present.");
@@ -2763,6 +2838,7 @@
         var observer = new ResizeObserverSPI(callback, controller, this);
         observers.set(this, observer);
       }
+      __name(ResizeObserver2, "ResizeObserver2");
       return ResizeObserver2;
     })()
   );
@@ -2772,8 +2848,8 @@
     "disconnect"
   ].forEach(function(method) {
     ResizeObserver.prototype[method] = function() {
-      var _a;
-      return (_a = observers.get(this))[method].apply(_a, arguments);
+      var _a11;
+      return (_a11 = observers.get(this))[method].apply(_a11, arguments);
     };
   });
   var index = (function() {
@@ -2782,18 +2858,19 @@
     }
     return ResizeObserver;
   })();
-  var _NumberUnitDisplay = class _NumberUnitDisplay2 extends import_msfs_sdk.AbstractNumberUnitDisplay {
+  var _a6;
+  var _NumberUnitDisplay = (_a6 = class extends import_msfs_sdk.AbstractNumberUnitDisplay {
     constructor() {
-      var _a, _b;
+      var _a11, _b;
       super(...arguments);
-      this.formatter = (_a = this.props.formatter) != null ? _a : import_msfs_sdk.NumberFormatter.create({
+      this.formatter = (_a11 = this.props.formatter) != null ? _a11 : import_msfs_sdk.NumberFormatter.create({
         // TODO Properly format the time
         precision: 0.01,
         maxDigits: 5,
         forceDecimalZeroes: false,
         nanString: "0"
       });
-      this.unitFormatter = (_b = this.props.unitFormatter) != null ? _b : _NumberUnitDisplay2.DEFAULT_UNIT_FORMATTER;
+      this.unitFormatter = (_b = this.props.unitFormatter) != null ? _b : _a6.DEFAULT_UNIT_FORMATTER;
       this.unitTextBigDisplay = import_msfs_sdk.Subject.create("");
       this.unitTextSmallDisplay = import_msfs_sdk.Subject.create("");
       this.numberText = import_msfs_sdk.Subject.create("");
@@ -2821,15 +2898,15 @@
       const numberValue = value2.asUnit(displayUnit);
       const numberText = this.formatter(numberValue);
       this.numberText.set(numberText);
-      _NumberUnitDisplay2.unitTextCache[0] = "";
-      _NumberUnitDisplay2.unitTextCache[1] = "";
-      this.unitFormatter(_NumberUnitDisplay2.unitTextCache, displayUnit, numberValue);
-      this.unitTextBig.set(_NumberUnitDisplay2.unitTextCache[0]);
-      this.unitTextSmall.set(_NumberUnitDisplay2.unitTextCache[1]);
+      _a6.unitTextCache[0] = "";
+      _a6.unitTextCache[1] = "";
+      this.unitFormatter(_a6.unitTextCache, displayUnit, numberValue);
+      this.unitTextBig.set(_a6.unitTextCache[0]);
+      this.unitTextSmall.set(_a6.unitTextCache[1]);
       this.updateUnitTextVisibility(
         numberValue,
-        _NumberUnitDisplay2.unitTextCache[0],
-        _NumberUnitDisplay2.unitTextCache[1]
+        _a6.unitTextCache[0],
+        _a6.unitTextCache[1]
       );
     }
     /**
@@ -2871,21 +2948,22 @@
       return map;
     }
     render() {
-      var _a;
-      return /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("div", { class: (_a = this.props.class) != null ? _a : "", style: "white-space: nowrap;" }, /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "numberunit-num" }, this.numberText), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "numberunit-unit-big", style: { display: this.unitTextBigDisplay } }, this.unitTextBig), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "numberunit-unit-small", style: { display: this.unitTextSmallDisplay } }, this.unitTextSmall));
+      var _a11;
+      return /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("div", { class: (_a11 = this.props.class) != null ? _a11 : "", style: "white-space: nowrap;" }, /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "numberunit-num" }, this.numberText), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "numberunit-unit-big", style: { display: this.unitTextBigDisplay } }, this.unitTextBig), /* @__PURE__ */ import_msfs_sdk.FSComponent.buildComponent("span", { class: "numberunit-unit-small", style: { display: this.unitTextSmallDisplay } }, this.unitTextSmall));
     }
-  };
+  }, __name(_a6, "_NumberUnitDisplay"), _a6);
   _NumberUnitDisplay.DEFAULT_UNIT_TEXT_MAP = _NumberUnitDisplay.createDefaultUnitTextMap();
   _NumberUnitDisplay.DEFAULT_UNIT_FORMATTER = (out, unit) => {
-    var _a;
-    const text = (_a = _NumberUnitDisplay.DEFAULT_UNIT_TEXT_MAP[unit.family]) == null ? void 0 : _a[unit.name];
+    var _a11;
+    const text = (_a11 = _NumberUnitDisplay.DEFAULT_UNIT_TEXT_MAP[unit.family]) == null ? void 0 : _a11[unit.name];
     if (text) {
       out[0] = text[0];
       out[1] = text[1];
     }
   };
   _NumberUnitDisplay.unitTextCache = ["", ""];
-  var _FacilitySearchUtils = class _FacilitySearchUtils2 {
+  var _a7;
+  var _FacilitySearchUtils = (_a7 = class {
     constructor(bus) {
       this.facilityLoader = null;
       this.position = new import_msfs_sdk.GeoPoint(0, 0);
@@ -2895,8 +2973,8 @@
       this.facilityLoader = new import_msfs_sdk.FacilityLoader(import_msfs_sdk.FacilityRepository.getRepository(bus));
     }
     static getSearchUtils(bus) {
-      var _a;
-      return (_a = _FacilitySearchUtils2.INSTANCE) != null ? _a : _FacilitySearchUtils2.INSTANCE = new _FacilitySearchUtils2(bus);
+      var _a11;
+      return (_a11 = _a7.INSTANCE) != null ? _a11 : _a7.INSTANCE = new _a7(bus);
     }
     orderByIdentsAndDistance(a, b) {
       const aIdent = a.icaoStruct.ident.trim();
@@ -2933,9 +3011,10 @@
       excludeTerminalFacilities && (facilities = facilities.filter((fac) => fac.icaoStruct.airport === ""));
       return facilities;
     }
-  };
+  }, __name(_a7, "_FacilitySearchUtils"), _a7);
   _FacilitySearchUtils.INSTANCE = null;
-  var _SearchFacilityHistoryManager = class _SearchFacilityHistoryManager2 {
+  var _a8;
+  var _SearchFacilityHistoryManager = (_a8 = class {
     constructor() {
       this.MAX_ITEMS_STORED = 5;
       this.storedICAOs = import_msfs_sdk.ArraySubject.create();
@@ -2946,7 +3025,7 @@
      */
     loadICAOsFromStorage() {
       let arrayICAOs = [];
-      const stringICAOs = import_msfs_sdk.DataStore.get(_SearchFacilityHistoryManager2.DATASTORE_KEY);
+      const stringICAOs = import_msfs_sdk.DataStore.get(_a8.DATASTORE_KEY);
       if (stringICAOs === void 0 || typeof stringICAOs !== "string") {
         this.storedICAOs.set(arrayICAOs);
         return;
@@ -2960,7 +3039,7 @@
     }
     saveICAOsToStorage() {
       const stringICAOs = JSON.stringify(this.storedICAOs.getArray());
-      import_msfs_sdk.DataStore.set(_SearchFacilityHistoryManager2.DATASTORE_KEY, stringICAOs);
+      import_msfs_sdk.DataStore.set(_a8.DATASTORE_KEY, stringICAOs);
     }
     mostRecentSearch(icao) {
       const foundIndex = this.storedICAOs.getArray().findIndex((storedIcao) => storedIcao === icao);
@@ -2983,10 +3062,10 @@
       this.loadICAOsFromStorage();
       return this.storedICAOs.getArray().filter((icao) => import_msfs_sdk.ICAO.getIdent(icao).startsWith(input.toUpperCase())).slice(0, max_items);
     }
-  };
+  }, __name(_a8, "_SearchFacilityHistoryManager"), _a8);
   _SearchFacilityHistoryManager.DATASTORE_KEY = "efb.search-bar-history";
   var uid = 0;
-  var Container = class _Container {
+  var _Container = class _Container {
     // eslint-disable-next-line @typescript-eslint/no-empty-function
     constructor() {
       this._uid = uid++;
@@ -3089,7 +3168,7 @@
      * @throws Throw an error if App install went wrong.
      */
     use(app, ...options) {
-      var _a;
+      var _a11;
       try {
         if (!this.bus) {
           throw new Error(`Bus has not been initialized yet.`);
@@ -3118,29 +3197,32 @@
           );
         }
       } catch (e) {
-        (_a = document.currentScript) == null ? void 0 : _a.remove();
+        (_a11 = document.currentScript) == null ? void 0 : _a11.remove();
         console.error(`App can't be installed`, e);
         throw e;
       }
       return this;
     }
   };
+  __name(_Container, "Container");
+  var Container = _Container;
   var Efb = Container.instance;
-  var _OnboardingManager = class _OnboardingManager2 {
+  var _a9;
+  var _OnboardingManager = (_a9 = class {
     constructor() {
       this.isStarted = false;
       this.stepIndex = 0;
       this.steps = [];
     }
     static getManager() {
-      var _a;
-      return (_a = _OnboardingManager2.INSTANCE) != null ? _a : _OnboardingManager2.INSTANCE = new _OnboardingManager2();
+      var _a11;
+      return (_a11 = _a9.INSTANCE) != null ? _a11 : _a9.INSTANCE = new _a9();
     }
     bindContainer(containerRef) {
-      _OnboardingManager2.getManager().containerRef = containerRef;
+      _a9.getManager().containerRef = containerRef;
     }
     start(onboarding) {
-      const onboardingManager = _OnboardingManager2.getManager();
+      const onboardingManager = _a9.getManager();
       onboardingManager.steps = onboarding.steps.map((step) => {
         return __spreadProps(__spreadValues({}, step), { actions: [...step.actions] });
       });
@@ -3162,15 +3244,15 @@
       onboardingManager.steps[onboardingManager.stepIndex].actions.unshift(
         {
           key: "@fs-base-efb,TT:EFB.COMMON.QUICK_TOUR_AROUND",
-          callback: () => {
+          callback: /* @__PURE__ */ __name(() => {
             onboardingManager.next();
-          }
+          }, "callback")
         },
         {
           key: "@fs-base-efb,TT:EFB.COMMON.SKIP",
-          callback: () => {
+          callback: /* @__PURE__ */ __name(() => {
             onboardingManager.stop();
-          }
+          }, "callback")
         }
       );
       onboardingManager.containerRef.instance.show();
@@ -3179,8 +3261,8 @@
       return;
     }
     next() {
-      var _a;
-      const onboardingManager = _OnboardingManager2.getManager();
+      var _a11;
+      const onboardingManager = _a9.getManager();
       if (!onboardingManager.isStarted) {
         console.warn("Onboarding not started. You should call start method first");
         return;
@@ -3191,23 +3273,23 @@
       }
       onboardingManager.steps[onboardingManager.stepIndex].actions.unshift({
         key: "@fs-base-efb,TT:EFB.COMMON.NEXT",
-        callback: () => {
+        callback: /* @__PURE__ */ __name(() => {
           onboardingManager.next();
-        }
+        }, "callback")
       });
-      (_a = onboardingManager.containerRef) == null ? void 0 : _a.instance.setStep(onboardingManager.steps[onboardingManager.stepIndex]);
+      (_a11 = onboardingManager.containerRef) == null ? void 0 : _a11.instance.setStep(onboardingManager.steps[onboardingManager.stepIndex]);
       onboardingManager.stepIndex++;
       return;
     }
     stop() {
-      var _a, _b;
-      const onboardingManager = _OnboardingManager2.getManager();
+      var _a11, _b;
+      const onboardingManager = _a9.getManager();
       onboardingManager.isStarted = false;
       onboardingManager.steps = [];
-      (_a = onboardingManager.containerRef) == null ? void 0 : _a.instance.hide();
+      (_a11 = onboardingManager.containerRef) == null ? void 0 : _a11.instance.hide();
       (_b = onboardingManager.onFinish) == null ? void 0 : _b.call(onboardingManager);
     }
-  };
+  }, __name(_a9, "_OnboardingManager"), _a9);
   _OnboardingManager.INSTANCE = void 0;
   var UnitsNavAngleSettingMode = /* @__PURE__ */ ((UnitsNavAngleSettingMode2) => {
     UnitsNavAngleSettingMode2["Magnetic"] = "magnetic";
@@ -3254,10 +3336,11 @@
     UnitsTimeSettingMode2["Local24"] = "local-24";
     return UnitsTimeSettingMode2;
   })(UnitsTimeSettingMode || {});
-  var _UnitsSettingsManager = class _UnitsSettingsManager2 extends import_msfs_sdk.DefaultUserSettingManager {
+  var _a10;
+  var _UnitsSettingsManager = (_a10 = class extends import_msfs_sdk.DefaultUserSettingManager {
     constructor(bus, settingsDefs) {
       super(bus, settingsDefs, true);
-      this.navAngleUnitsSub = import_msfs_sdk.Subject.create(_UnitsSettingsManager2.MAGNETIC_BEARING);
+      this.navAngleUnitsSub = import_msfs_sdk.Subject.create(_a10.MAGNETIC_BEARING);
       this.navAngleUnits = this.navAngleUnitsSub;
       this.timeUnitsSub = import_msfs_sdk.Subject.create(
         "local-12"
@@ -3294,7 +3377,7 @@
       switch (settingName) {
         case "unitsNavAngle":
           this.navAngleUnitsSub.set(
-            value2 === "true" ? _UnitsSettingsManager2.TRUE_BEARING : _UnitsSettingsManager2.MAGNETIC_BEARING
+            value2 === "true" ? _a10.TRUE_BEARING : _a10.MAGNETIC_BEARING
           );
           break;
         case "unitsTime":
@@ -3316,12 +3399,12 @@
       const setting = this.getSetting(settingName);
       return setting.map(
         (settingValue) => {
-          var _a;
-          return (_a = UnitTypesMap[settingValue]) != null ? _a : UnitTypesMap[setting.definition.defaultValue];
+          var _a11;
+          return (_a11 = UnitTypesMap[settingValue]) != null ? _a11 : UnitTypesMap[setting.definition.defaultValue];
         }
       );
     }
-  };
+  }, __name(_a10, "_UnitsSettingsManager"), _a10);
   _UnitsSettingsManager.TRUE_BEARING = import_msfs_sdk.BasicNavAngleUnit.create(false);
   _UnitsSettingsManager.MAGNETIC_BEARING = import_msfs_sdk.BasicNavAngleUnit.create(true);
   var UnitTypesMap = {
@@ -3348,15 +3431,25 @@
   // src/OnAirLoadsheetApp.js
   var BASE_URL = "coui://html_ui/efb_ui/efb_apps/OnAirLoadsheetApp";
   var API_URL = "http://127.0.0.1:8791/api/state";
-  var esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  var fmt = (v, d = 1) => v == null || Number.isNaN(Number(v)) ? "\u2014" : Number(v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d });
+  function efbLog(stage, msg) {
+    try {
+      var x = new XMLHttpRequest();
+      x.open("GET", "http://127.0.0.1:8791/api/efb-log?s=" + encodeURIComponent(stage) + "&m=" + encodeURIComponent(String(msg == null ? "" : msg)), true);
+      x.send();
+    } catch (e) {
+    }
+  }
+  __name(efbLog, "efbLog");
+  efbLog("module", "loaded");
+  var esc = /* @__PURE__ */ __name((s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), "esc");
+  var fmt = /* @__PURE__ */ __name((v, d = 1) => v == null || Number.isNaN(Number(v)) ? "\u2014" : Number(v).toLocaleString("en-GB", { minimumFractionDigits: d, maximumFractionDigits: d }), "fmt");
   function getJson(url, cb) {
     let done = false;
-    const fin = (err, text) => {
+    const fin = /* @__PURE__ */ __name((err, text) => {
       if (done) return;
       done = true;
       cb(err, text);
-    };
+    }, "fin");
     try {
       if (typeof XMLHttpRequest !== "undefined") {
         const x = new XMLHttpRequest();
@@ -3386,9 +3479,11 @@
     }
     fin("no XMLHttpRequest or fetch in this runtime");
   }
+  __name(getJson, "getJson");
   function pill(label, cls) {
     return `<span class="ls-pill ${cls || ""}">${esc(label)}</span>`;
   }
+  __name(pill, "pill");
   function htmlForError(err) {
     return `<div class="ls-err">
     <b>Bridge not reachable</b><br>
@@ -3396,6 +3491,7 @@
     <small>Start the bridge on this PC (<code>start-bridge.cmd</code> in the bridge folder), then wait a couple of seconds.</small>
   </div>`;
   }
+  __name(htmlForError, "htmlForError");
   function htmlForState(st) {
     const s = st.sim || {}, o = st.onair || {}, sb = st.simbrief || {}, d = st.derived || {}, rp = st.report || {};
     const P = o.payload;
@@ -3457,13 +3553,27 @@
     <div class="ls-body">${body}</div>
     <div class="ls-foot">read-only bridge \xB7 127.0.0.1:8791 \xB7 refresh 2 s</div>`;
   }
-  var LoadsheetPage = class extends import_msfs_sdk2.DisplayComponent {
+  __name(htmlForState, "htmlForState");
+  var _LoadsheetPage = class _LoadsheetPage extends import_msfs_sdk2.DisplayComponent {
     constructor(props) {
       super(props);
       this._root = import_msfs_sdk2.FSComponent.createRef();
       this._timer = null;
       this._last = "";
       this._inFlight = false;
+    }
+    // EFB AppViewService lifecycle hooks — it calls entry.ref.onOpen()/onResume()/
+    // onPause()/onClose() unconditionally when a page opens/closes. Without these
+    // the view stack threw "entry.ref.onOpen is not a function": black page + dead EFB.
+    onOpen() {
+    }
+    onClose() {
+    }
+    onResume() {
+    }
+    onPause() {
+    }
+    onUpdate() {
     }
     onAfterRender(node) {
       super.onAfterRender(node);
@@ -3506,7 +3616,9 @@
       return import_msfs_sdk2.FSComponent.buildComponent("div", { class: "ls-app", ref: this._root });
     }
   };
-  var OnAirLoadsheetView = class extends AppView {
+  __name(_LoadsheetPage, "LoadsheetPage");
+  var LoadsheetPage = _LoadsheetPage;
+  var _OnAirLoadsheetView = class _OnAirLoadsheetView extends AppView {
     constructor(props) {
       super(props);
       this.defaultView = "Main";
@@ -3518,11 +3630,14 @@
       return import_msfs_sdk2.FSComponent.buildComponent("div", { class: "ls-view" }, super.render());
     }
   };
-  var OnAirLoadsheetApp = class extends App {
+  __name(_OnAirLoadsheetView, "OnAirLoadsheetView");
+  var OnAirLoadsheetView = _OnAirLoadsheetView;
+  var _OnAirLoadsheetApp = class _OnAirLoadsheetApp extends App {
     constructor() {
       super();
       this.BootMode = AppBootMode.COLD;
       this.SuspendMode = AppSuspendMode.SLEEP;
+      efbLog("ctor", "new app");
     }
     get name() {
       return "OnAir Loadsheet";
@@ -3531,15 +3646,40 @@
       return `${BASE_URL}/Assets/app-icon.svg`;
     }
     async install() {
+      efbLog("install", "start");
       try {
-        await Efb.loadCss(`${BASE_URL}/OnAirLoadsheetApp.css`);
+        await Promise.race([
+          Efb.loadCss(`${BASE_URL}/OnAirLoadsheetApp.css`),
+          new Promise((resolve) => setTimeout(resolve, 3e3))
+        ]);
+        efbLog("install", "css done");
       } catch (e) {
-        console.warn("[OnAirLoadsheet] css:", e);
+        efbLog("install", "css err " + (e && e.message || e));
       }
     }
     render() {
       return import_msfs_sdk2.FSComponent.buildComponent(OnAirLoadsheetView, { bus: this.bus });
     }
   };
-  Efb.use(OnAirLoadsheetApp);
+  __name(_OnAirLoadsheetApp, "OnAirLoadsheetApp");
+  var OnAirLoadsheetApp = _OnAirLoadsheetApp;
+  function registerLoadsheetApp() {
+    try {
+      efbLog("use", "attempt efb=" + typeof Efb + " bus=" + !!(Efb && Efb.bus));
+      Efb.use(OnAirLoadsheetApp);
+      efbLog("use", "ok");
+      return true;
+    } catch (e) {
+      efbLog("use-err", e && (e.stack || e.message || String(e)));
+      return false;
+    }
+  }
+  __name(registerLoadsheetApp, "registerLoadsheetApp");
+  if (!registerLoadsheetApp()) {
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      if (registerLoadsheetApp() || tries >= 40) clearInterval(timer);
+    }, 500);
+  }
 })();

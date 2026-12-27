@@ -483,6 +483,10 @@ const server = http.createServer((req, res) => {
     return sendJson(res, 200, { now: state.now, sim: state.sim, onair: state.onair, simbrief: state.simbrief, report: state.report, derived: state.derived, comanche: COMANCHE });
   }
   if (url.pathname === '/api/refresh-simbrief') { refreshSimbrief(true).finally(() => sendJson(res, 200, { ok: true, simbrief: state.simbrief })); return; }
+  if (url.pathname === '/api/efb-log') {
+    console.log(`[efb] ${url.searchParams.get('s') || ''} ${url.searchParams.get('m') || ''}`.trim());
+    return sendJson(res, 200, { ok: true });
+  }
   if (url.pathname === '/' || url.pathname === '/index.html') {
     try {
       const html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'));

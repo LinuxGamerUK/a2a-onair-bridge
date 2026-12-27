@@ -18,6 +18,7 @@ await build({
   platform: 'browser',
   target: ['es2019'],
   minify: false,
+  keepNames: true,
   legalComments: 'none',
   alias: {
     '@microsoft/msfs-sdk': path.join(here, 'src', 'msfs-sdk-shim.js'),
