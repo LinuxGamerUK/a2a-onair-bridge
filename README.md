@@ -81,6 +81,12 @@ The target for the controllable stations is
 (`html_ui/efb_ui/efb_apps/OnAirLoadsheetApp`). It shows up in the default EFB's
 app list and polls the bridge every 2 s.
 
+<p><img src="docs/efb-app-screenshot.png" width="400" alt="OnAir Loadsheet in the MSFS 2024 EFB"></p>
+
+*OnAir Loadsheet inside the default EFB (A2A Comanche): exact tank/baggage
+numbers to type into the A2A tablet, and OnAir's own view — here the warning
+state where the simulator's payload does not yet match the plan.*
+
 A prebuilt Community package is in `efb-app/dist-package/onair-loadsheet-efb/`
 (the repo ships it built from source). To use it:
 
