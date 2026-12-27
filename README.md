@@ -27,10 +27,15 @@ Nothing is written to MSFS, OnAir or SimBrief.
 
 ## Install (Windows — no Node needed)
 
-> **Platform support:** tested with the **Steam (PC) version** of Microsoft
-> Flight Simulator 2024. The **Microsoft Store / Xbox Game Pass (PC)** version
-> is not tested yet — support is planned / coming soon (the installer already
-> tries the Store paths, but it hasn't been verified against a Store install).
+> **Platform support:**
+> - **Windows** — tested with the **Steam (PC) version** of Microsoft Flight
+>   Simulator 2024. The **Microsoft Store / Xbox Game Pass (PC)** version is
+>   not tested yet — support is planned / coming soon (the installer already
+>   tries the Store paths, but it hasn't been verified against a Store install).
+> - **Linux (Steam/Proton)** — an **experimental** build is in the Releases
+>   (`OnAirLoadSheet-Linux-<version>.tar.gz`); see
+>   [Install (Linux — experimental)](#install-linux--experimental) and
+>   [`linux/README-Linux.md`](linux/README-Linux.md).
 
 1. Download `OnAirLoadSheet-Setup-<version>.exe` from **Releases**.
 2. Run it. Per-user, no admin needed. It:
@@ -55,6 +60,39 @@ on the same PC (the bridge reads the Companion's loopback WebSocket
 `127.0.0.1:11010` using the token in
 `%APPDATA%\onair-companion\minimap-panel-token.txt`). SimBrief is optional.
 The bridge from source needs Node 20+; the installed exe embeds Node.
+
+## Install (Linux — experimental)
+
+For **MSFS 2024 on Steam running through Proton** (Steam appid 2537590) with
+the Linux **OnAir Companion** app. Same bridge code, same EFB app; the
+differences are paths and transport:
+
+```bash
+tar -xzf OnAirLoadSheet-Linux-<version>.tar.gz
+cd OnAirLoadSheet-Linux-<version>
+./install.sh
+```
+
+The installer finds the MSFS Proton prefix, copies the EFB package into the
+sim's `Packages/Community`, installs the ELF bridge to
+`~/.local/share/onair-loadsheet/`, switches the sim's local IPv4 SimConnect
+port off privileged 500 to **5111** (backup kept) and writes
+`~/.config/onair-loadsheet/simconnect.json`. Then paste the printed line into
+Steam → MSFS 2024 → Properties → Launch Options:
+
+```
+~/.config/onair-loadsheet/launch-with-bridge.sh %command%
+```
+
+That auto-starts the bridge with the sim (it exits ~1 min after the sim
+closes). The dashboard is still `http://127.0.0.1:8791/`; log is
+`~/.local/state/onair-loadsheet/bridge.log`. OnAir's token is discovered in
+`~/.config/onair-companion` (or Wine/Proton prefixes; override with
+`ONAIR_COMPANION_DIR`). Full detail, troubleshooting and the "known unknowns"
+list are in [`linux/README-Linux.md`](linux/README-Linux.md).
+
+**Status: experimental** — built and smoke-tested on Linux, not yet flown in a
+real Proton MSFS session by the author. Please report issues.
 
 ## Supported aircraft
 
@@ -175,13 +213,19 @@ via `postject`) and compiles `installer/installer.nsi` with `makensis` into
 | `bridge.js` | Node process: SimConnect + Companion WS + SimBrief fetch + HTTP server |
 | `public/index.html` | dashboard (polls `/api/state`; embedded into the exe at build time) |
 | `efb-app/` | MSFS 2024 EFB app (source, build scripts, prebuilt package) |
-| `scripts/build-exe.mjs` | single-file exe build (esbuild + Node SEA + postject) |
-| `scripts/build-release.sh` | full release build (EFB package + exe + NSIS installer) |
+| `scripts/build-exe.mjs` | single-file exe build (Node SEA + postject; Windows exe and `--linux` ELF) |
+| `scripts/build-release.sh` | full release build (EFB package + both exes + NSIS installer + Linux tarball) |
 | `installer/installer.nsi` | NSIS installer (Community package, exe, EXE.xml entry) |
+| `linux/install.sh`, `linux/uninstall.sh`, `linux/README-Linux.md` | Linux (Steam/Proton) installer, uninstaller and guide |
 | `start-bridge.cmd` | Windows launcher for running from source |
 
 ## Changelog
 
+- **0.2.1** — **experimental Linux (Steam/Proton) build**: ELF single-file
+  bridge, Linux installer script, SimConnect over TCP (edits `SimConnect.xml`
+  port 5111), OnAir token autodiscovery on Linux, Steam Launch Options
+  auto-start wrapper, `--linux-setup`; EFB manifest title now "OnAir Loadsheet"
+  and package version 0.2.1. Windows build rebuilt from the same source.
 - **0.2.0** — A2A Piper Aerostar 600 support (6 seats, 3 tanks, CG check);
   single-file Windows exe (Node SEA, no Node install); NSIS installer that
   installs the EFB package and auto-starts the bridge with MSFS via EXE.xml.

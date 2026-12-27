@@ -39,10 +39,10 @@ if (fs.existsSync(thumb)) put(`ContentInfo/${PKG}/Thumbnail.jpg`, fs.readFileSyn
 const manifest = {
   dependencies: [],
   content_type: 'MISC',
-  title: 'OnAir Comanche Loadsheet',
+  title: 'OnAir Loadsheet',
   manufacturer: '',
   creator: 'LinuxGamerUK',
-  package_version: '0.1.0',
+  package_version: '0.2.1',
   minimum_game_version: '1.9.37',
   minimum_compatibility_version: '9.35.0.265',
   export_type: 'Community',

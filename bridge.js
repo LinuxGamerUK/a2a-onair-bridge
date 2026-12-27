@@ -25,16 +25,144 @@ const sc = require('node-simconnect');
 const { open, Protocol, SimConnectDataType, SimConnectPeriod, SimConnectConstants } = sc;
 
 const PORT = Number(process.env.BRIDGE_PORT || 8791);
-const APPDATA = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
-const COMPANION_DIR = path.join(APPDATA, 'onair-companion');
+const IS_WIN = process.platform === 'win32';
+const HOME = os.homedir();
+const APPDATA = process.env.APPDATA || path.join(HOME, 'AppData', 'Roaming');
+const XDG_CONFIG = process.env.XDG_CONFIG_HOME || path.join(HOME, '.config');
+const XDG_STATE = process.env.XDG_STATE_HOME || path.join(HOME, '.local', 'state');
+// Windows: %LOCALAPPDATA%\OnAirLoadSheet for logs/config; Linux: XDG state/config
+function appStateDir() {
+  return IS_WIN ? path.join(process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local'), 'OnAirLoadSheet') : path.join(XDG_STATE, 'onair-loadsheet');
+}
+function appConfigDir() {
+  return IS_WIN ? path.join(process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local'), 'OnAirLoadSheet') : path.join(XDG_CONFIG, 'onair-loadsheet');
+}
+const COMPANION_DIR = IS_WIN ? path.join(APPDATA, 'onair-companion') : path.join(XDG_CONFIG, 'onair-companion');
 const SIM_REPORT = path.join(APPDATA, 'Microsoft Flight Simulator 2024', 'AsoboReport-RunningSession.txt');
 const PUBLIC_DIR = path.join(__dirname, 'public');
+
+// ---- OnAir Companion data folder: native Linux app, or Windows / Wine / Proton
+function companionCandidates() {
+  const out = [];
+  if (process.env.ONAIR_COMPANION_DIR) out.push(process.env.ONAIR_COMPANION_DIR);
+  if (IS_WIN) {
+    out.push(path.join(APPDATA, 'onair-companion'));
+    return out;
+  }
+  const data = process.env.XDG_DATA_HOME || path.join(HOME, '.local', 'share');
+  out.push(path.join(XDG_CONFIG, 'onair-companion'), path.join(XDG_CONFIG, 'OnAir Companion'), path.join(XDG_CONFIG, 'OnAir-Companion'),
+    path.join(data, 'onair-companion'), path.join(HOME, '.onair-companion'));
+  // Companion run under Wine/Proton (own prefix, or a Steam non-Steam shortcut)
+  const steamRoots = [path.join(HOME, '.local', 'share', 'Steam'), path.join(HOME, '.steam', 'steam'), path.join(HOME, '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam')];
+  for (const sr of steamRoots) {
+    const cd = path.join(sr, 'steamapps', 'compatdata');
+    try {
+      for (const app of fs.readdirSync(cd)) {
+        const users = path.join(cd, app, 'pfx', 'drive_c', 'users');
+        try { for (const u of fs.readdirSync(users)) out.push(path.join(users, u, 'AppData', 'Roaming', 'onair-companion')); } catch (_) {}
+      }
+    } catch (_) {}
+  }
+  try { for (const u of fs.readdirSync(path.join(HOME, '.wine', 'drive_c', 'users'))) out.push(path.join(HOME, '.wine', 'drive_c', 'users', u, 'AppData', 'Roaming', 'onair-companion')); } catch (_) {}
+  return out;
+}
+let _companionDir = null;
+function companionDir() {
+  const hasTok = (c) => { try { fs.accessSync(path.join(c, 'minimap-panel-token.txt')); return true; } catch (_) { return false; } };
+  if (_companionDir && hasTok(_companionDir)) return _companionDir;
+  const cands = companionCandidates();
+  for (const c of cands) if (hasTok(c)) { _companionDir = c; return c; }
+  for (const c of cands) { try { if (fs.statSync(c).isDirectory()) return c; } catch (_) {} }
+  return cands[0] || COMPANION_DIR;
+}
+
+// ---- AsoboReport-RunningSession.txt (Accusim WASM crash marker; optional)
+function simReportFile() {
+  if (IS_WIN) return SIM_REPORT;
+  const cands = [];
+  for (const c of companionCandidates()) if (/compatdata/.test(c)) {
+    const pfx = c.slice(0, c.indexOf('/drive_c/'));
+    cands.push(path.join(pfx, 'drive_c/users/steamuser/AppData/Roaming/Microsoft Flight Simulator 2024/AsoboReport-RunningSession.txt'));
+  }
+  cands.push(path.join(os.homedir(), '.steam/steam/steamapps/compatdata/2537590/pfx/drive_c/users/steamuser/AppData/Roaming/Microsoft Flight Simulator 2024/AsoboReport-RunningSession.txt'));
+  for (const c of cands) { try { if (fs.existsSync(c)) return c; } catch (_) {} }
+  return null;
+}
+
+// ---- SimConnect transport for this platform
+// Windows: node-simconnect autodetects the MSFS named pipe.
+// Linux: MSFS runs under Proton and can only be reached over TCP, so we read
+// host/port from ~/.config/onair-loadsheet/simconnect.json (written by
+// --linux-setup from the sim's own SimConnect.xml) or SIMCONNECT_HOST/PORT.
+function simConnectOptions() {
+  if (!IS_WIN) {
+    try {
+      const f = path.join(appConfigDir(), 'simconnect.json');
+      if (fs.existsSync(f)) {
+        const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+        if (j && j.host && j.port) return { host: String(j.host), port: Number(j.port) };
+      }
+    } catch (_) {}
+    if (process.env.SIMCONNECT_HOST && process.env.SIMCONNECT_PORT) return { host: process.env.SIMCONNECT_HOST, port: Number(process.env.SIMCONNECT_PORT) };
+  }
+  return undefined;
+}
+
+// ---- Linux setup: make SimConnect reachable over TCP from a native process
+// (MSFS under Proton can't bind port 500 as a non-root process, so the local
+// IPv4 SimConnect.Comm entry has to use an unprivileged port). Also writes
+// simconnect.json for the bridge to connect with.
+function linuxSetup(prefix) {
+  if (!prefix) { console.error('usage: onair-a2a-bridge --linux-setup <.../compatdata/2537590/pfx>'); process.exit(2); }
+  const xmlCands = [
+    path.join(prefix, 'drive_c/users/steamuser/AppData/Roaming/Microsoft Flight Simulator 2024/SimConnect.xml'),
+    path.join(prefix, 'drive_c/users/steamuser/AppData/Local/Packages/Microsoft.Limitless_8wekyb3d8bbwe/LocalCache/SimConnect.xml'),
+  ];
+  const xmlPath = xmlCands.find((f) => fs.existsSync(f));
+  if (!xmlPath) {
+    console.error('[linux-setup] SimConnect.xml not found under ' + prefix);
+    console.error('  Start MSFS 2024 once (Steam/Proton), then quit it so it writes SimConnect.xml, and run this setup again.');
+    process.exit(2);
+  }
+  let xml = fs.readFileSync(xmlPath, 'utf8');
+  const WANT = 5111;
+  let port = null;
+  const addrRe = /<SimConnect\.Comm>[\s\S]*?<\/SimConnect\.Comm>/g;
+  xml = xml.replace(addrRe, (b) => {
+    if (!/<Protocol>\s*IPv4\s*<\/Protocol>/i.test(b)) return b;
+    if (/<Scope>\s*(global|link-local|unrestricted)\s*<\/Scope>/i.test(b)) return b;
+    const m = /<Port>\s*(\d+)\s*<\/Port>/i.exec(b);
+    if (m && Number(m[1]) >= 1024) { if (port == null) port = Number(m[1]); return b; }
+    if (port == null) port = WANT;
+    return b.replace(/(<Port>)\s*\d+\s*(<\/Port>)/i, '$1' + WANT + '$2');
+  });
+  if (port == null) {
+    port = WANT;
+    const block = '  <SimConnect.Comm>\n    <Disabled>False</Disabled>\n    <Descr>OnAir Load Sheet Bridge (local IPv4)</Descr>\n    <Protocol>IPv4</Protocol>\n    <Scope>local</Scope>\n    <Address>127.0.0.1</Address>\n    <Port>' + WANT + '</Port>\n    <MaxClients>64</MaxClients>\n    <MaxRecvSize>41088</MaxRecvSize>\n  </SimConnect.Comm>\n';
+    xml = xml.includes('</SimBase.Document>') ? xml.replace('</SimBase.Document>', block + '</SimBase.Document>') : xml + '\n' + block;
+  }
+  const before = fs.readFileSync(xmlPath, 'utf8');
+  if (xml !== before) {
+    const bak = xmlPath + '.onair-backup';
+    if (!fs.existsSync(bak)) fs.writeFileSync(bak, before);
+    fs.writeFileSync(xmlPath, xml, 'utf8');
+    console.log('[linux-setup] updated ' + xmlPath + ' (backup: ' + bak + ')');
+  } else {
+    console.log('[linux-setup] SimConnect.xml already usable: ' + xmlPath);
+  }
+  fs.mkdirSync(appConfigDir(), { recursive: true });
+  const cfg = path.join(appConfigDir(), 'simconnect.json');
+  fs.writeFileSync(cfg, JSON.stringify({ host: '127.0.0.1', port }, null, 2) + '\n');
+  console.log('[linux-setup] SimConnect local IPv4 port ' + port + ' -> ' + cfg);
+  console.log('[linux-setup] restart MSFS so it re-reads SimConnect.xml');
+  process.exit(0);
+}
 
 // ---------------------------------------------------------------- packaging / CLI
 // The release build is a single exe (Node SEA): the dashboard is embedded
 // (esbuild --define) and the installer uses --add-autostart / --remove-autostart
 // to register a <Launch.Addon> in MSFS' EXE.xml so the sim starts the bridge.
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const APP_NAME = 'OnAir A2A Load Sheet Bridge';
 // eslint-disable-next-line no-undef
 const EMBEDDED_DASHBOARD = typeof __EMBEDDED_DASHBOARD__ !== 'undefined' ? __EMBEDDED_DASHBOARD__ : null;
@@ -43,7 +171,7 @@ const EXE_PATH = process.execPath;
 const AUTOSTART = ARGV.includes('--autostart');
 if (ARGV.includes('--log') || AUTOSTART) {
   try {
-    const logDir = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'OnAirLoadSheet');
+    const logDir = appStateDir();
     fs.mkdirSync(logDir, { recursive: true });
     const logFile = path.join(logDir, 'bridge.log');
     const tee = (fn) => (...a) => {
@@ -62,6 +190,12 @@ function stripAutostart(xml) {
   return xml.replace(/[ \t]*<Launch\.Addon>[\s\S]*?<\/Launch\.Addon>\s*/g, (m) => (m.includes(`<Name>${APP_NAME}</Name>`) ? '' : m));
 }
 if (ARGV.includes('--add-autostart') || ARGV.includes('--remove-autostart')) {
+  if (!IS_WIN) {
+    console.error('[autostart] EXE.xml auto-start is Windows/MSFS only.');
+    console.error('  On Linux/Proton use the Steam Launch Options wrapper (see the Linux README):');
+    console.error('  ~/.config/onair-loadsheet/launch-with-bridge.sh %command%');
+    process.exit(1);
+  }
   const f = exeXmlFile();
   if (ARGV.includes('--add-autostart')) {
     let xml;
@@ -86,7 +220,10 @@ if (ARGV.includes('--add-autostart') || ARGV.includes('--remove-autostart')) {
     process.exit(0);
   }
 }
-if (ARGV.includes('--version')) { console.log(`onair-a2a-bridge ${VERSION}`); process.exit(0); }
+if (ARGV.includes('--linux-setup')) {
+  linuxSetup(ARGV[ARGV.indexOf('--linux-setup') + 1]);
+}
+if (ARGV.includes('--version')) { console.log(`onair-a2a-bridge ${VERSION} (${process.platform}/${process.arch})`); process.exit(0); }
 
 // ---------------------------------------------------------------- airframe profiles
 // Supported A2A (Accu-Sim) aircraft. Station names + tank names come from each
@@ -177,10 +314,10 @@ let companionWs = null;
 function connectCompanion() {
   let token = '';
   try {
-    token = fs.readFileSync(path.join(COMPANION_DIR, 'minimap-panel-token.txt'), 'utf8').trim();
+    token = fs.readFileSync(path.join(companionDir(), 'minimap-panel-token.txt'), 'utf8').trim();
   } catch (e) {
     state.onair.connected = false;
-    state.onair.error = 'minimap-panel-token.txt not readable: ' + e.message;
+    state.onair.error = 'minimap-panel-token.txt not readable in ' + companionDir() + ': ' + e.message;
     return setTimeout(connectCompanion, 5000);
   }
   try { companionWs && companionWs.close(); } catch (_) {}
@@ -224,7 +361,8 @@ function f64(handle, def, name, unit) {
 
 async function connectSim() {
   try {
-    const { recvOpen, handle } = await open('OnAirA2A Bridge', Protocol.FSX_SP2);
+    const simOpts = simConnectOptions();
+    const { recvOpen, handle } = await open('OnAirA2A Bridge', Protocol.FSX_SP2, simOpts);
     simConn = handle;
     state.sim.connected = true;
     state.sim.error = null;
@@ -326,7 +464,7 @@ async function connectSim() {
     handle.on('quit', () => { state.sim.connected = false; simConn = null; });
   } catch (e) {
     state.sim.connected = false;
-    state.sim.error = String(e && e.message || e);
+    state.sim.error = String(e && e.message || e) + (!IS_WIN ? ' (Linux: run "onair-a2a-bridge --linux-setup <…/compatdata/2537590/pfx>" or set SIMCONNECT_HOST/SIMCONNECT_PORT)' : '');
   }
   clearTimeout(simReconnectTimer);
   simReconnectTimer = setTimeout(() => { if (!state.sim.connected) connectSim(); }, 5000);
@@ -337,7 +475,7 @@ setInterval(() => { if (!state.sim.connected) { clearTimeout(simReconnectTimer);
 // ============================================================ SimBrief OFP (optional)
 function readSimbriefAlias() {
   try {
-    const cfg = JSON.parse(fs.readFileSync(path.join(COMPANION_DIR, 'onair-config.json'), 'utf8'));
+    const cfg = JSON.parse(fs.readFileSync(path.join(companionDir(), 'onair-config.json'), 'utf8'));
     return cfg.simbriefAlias || null;
   } catch (_) { return null; }
 }
@@ -399,9 +537,11 @@ refreshSimbrief(false);
 // ============================================================ Asobo wasm crash report scan
 function scanAsoboReport() {
   try {
-    const st = fs.statSync(SIM_REPORT);
+    const rep = simReportFile();
+    if (!rep) throw new Error('no report file');
+    const st = fs.statSync(rep);
     state.report.mtime = st.mtimeMs;
-    const txt = fs.readFileSync(SIM_REPORT, 'utf8');
+    const txt = fs.readFileSync(rep, 'utf8');
     const lines = txt.split(/\r?\n/);
     const dirty = [];
     for (const l of lines) {

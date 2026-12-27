@@ -1,6 +1,6 @@
 {
   "name": "a2a-onair-bridge",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Read-only OnAir Company <-> A2A (Comanche / Aerostar) MSFS 2024 load-sheet bridge + default-EFB app: shows the exact tablet load for the current OnAir dispatch.",
   "main": "bridge.js",
