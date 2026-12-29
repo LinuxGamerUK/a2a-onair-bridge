@@ -15,6 +15,16 @@ echo "== 1/5 EFB package"
 (cd efb-app && devtools node build.mjs && devtools node build-package.mjs)
 
 echo "== 2/5 Windows bridge exe (Node SEA)"
+# Windows node.exe base for the SEA injection (same version as the devtools
+# Node). Download on the host: the container has no curl.
+if [ ! -f .exe-build/win-node/node.exe ]; then
+  NODEVER=$(devtools node -p "process.version")
+  mkdir -p .exe-build/extract
+  curl -fsSL -o ".exe-build/node-$NODEVER-win-x64.zip" "https://nodejs.org/dist/$NODEVER/node-$NODEVER-win-x64.zip"
+  python3 -m zipfile -e ".exe-build/node-$NODEVER-win-x64.zip" .exe-build/extract
+  mkdir -p .exe-build/win-node
+  cp ".exe-build/extract/node-$NODEVER-win-x64/node.exe" .exe-build/win-node/node.exe
+fi
 devtools node scripts/build-exe.mjs
 
 echo "== 3/5 Linux bridge exe (Node SEA, ELF)"

@@ -24,6 +24,13 @@ const WebSocket = require('ws');
 const sc = require('node-simconnect');
 const { open, Protocol, SimConnectDataType, SimConnectPeriod, SimConnectConstants } = sc;
 
+// The packaged Windows exe is built as a GUI-subsystem binary (no console
+// window): console writes then have nowhere to go — make them safe no-ops.
+for (const k of ['log', 'error', 'warn', 'info']) {
+  const orig = console[k].bind(console);
+  console[k] = (...a) => { try { orig(...a); } catch (_) {} };
+}
+
 const PORT = Number(process.env.BRIDGE_PORT || 8791);
 const IS_WIN = process.platform === 'win32';
 const HOME = os.homedir();
@@ -162,7 +169,7 @@ function linuxSetup(prefix) {
 // The release build is a single exe (Node SEA): the dashboard is embedded
 // (esbuild --define) and the installer uses --add-autostart / --remove-autostart
 // to register a <Launch.Addon> in MSFS' EXE.xml so the sim starts the bridge.
-const VERSION = '0.2.1';
+const VERSION = '0.2.2';
 const APP_NAME = 'OnAir A2A Load Sheet Bridge';
 // eslint-disable-next-line no-undef
 const EMBEDDED_DASHBOARD = typeof __EMBEDDED_DASHBOARD__ !== 'undefined' ? __EMBEDDED_DASHBOARD__ : null;
@@ -310,15 +317,19 @@ const state = {
 };
 
 // ============================================================ OnAir Companion WS
+// In --autostart mode the Companion link is gated: only on while a supported
+// A2A aircraft is loaded (see the gate at the bottom of this file).
+let companionEnabled = !AUTOSTART;
 let companionWs = null;
 function connectCompanion() {
+  if (!companionEnabled) return;
   let token = '';
   try {
     token = fs.readFileSync(path.join(companionDir(), 'minimap-panel-token.txt'), 'utf8').trim();
   } catch (e) {
     state.onair.connected = false;
     state.onair.error = 'minimap-panel-token.txt not readable in ' + companionDir() + ': ' + e.message;
-    return setTimeout(connectCompanion, 5000);
+    return setTimeout(() => { if (companionEnabled) connectCompanion(); }, 5000);
   }
   try { companionWs && companionWs.close(); } catch (_) {}
   companionWs = new WebSocket('ws://127.0.0.1:11010/?t=' + encodeURIComponent(token), { origin: 'coui://html_ui' });
@@ -335,10 +346,20 @@ function connectCompanion() {
       state.onair.briefing = typeof p.briefing === 'string' ? p.briefing.slice(0, 1200) : null;
     } catch (_) {}
   });
-  companionWs.on('close', () => { state.onair.connected = false; setTimeout(connectCompanion, 3000); });
+  companionWs.on('close', () => { state.onair.connected = false; setTimeout(() => { if (companionEnabled) connectCompanion(); }, 3000); });
   companionWs.on('error', (e) => { state.onair.error = String(e.message || e); });
 }
-connectCompanion();
+function setCompanionEnabled(on) {
+  if (on === companionEnabled) return;
+  companionEnabled = on;
+  if (on) connectCompanion();
+  else {
+    try { companionWs && companionWs.close(); } catch (_) {}
+    companionWs = null;
+    state.onair.connected = false;
+  }
+}
+if (!AUTOSTART) connectCompanion();
 
 // ============================================================ SimConnect
 let simConn = null;
@@ -790,40 +811,56 @@ function sendJson(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
   res.end(body);
 }
-const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://127.0.0.1');
-  if (url.pathname === '/api/state') {
-    computeDerived();
-    return sendJson(res, 200, { now: state.now, sim: state.sim, onair: state.onair, simbrief: state.simbrief, report: state.report, derived: state.derived, profiles: PROFILE_LIST.map((p) => p.id) });
-  }
-  if (url.pathname === '/api/refresh-simbrief') { refreshSimbrief(true).finally(() => sendJson(res, 200, { ok: true, simbrief: state.simbrief })); return; }
-  if (url.pathname === '/api/efb-log') {
-    console.log(`[efb] ${url.searchParams.get('s') || ''} ${url.searchParams.get('m') || ''}`.trim());
-    return sendJson(res, 200, { ok: true });
-  }
-  if (url.pathname === '/' || url.pathname === '/index.html') {
-    let html = null;
-    try { html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html')); }
-    catch (_) { if (EMBEDDED_DASHBOARD) html = Buffer.from(EMBEDDED_DASHBOARD); }
-    if (html) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html); }
-    else { res.writeHead(500); res.end('missing dashboard'); }
-    return;
-  }
-  res.writeHead(404); res.end('not found');
-});
-server.on('error', (e) => {
-  if (e && e.code === 'EADDRINUSE') { console.log(`[bridge] port ${PORT} already in use — a bridge is already running; exiting`); process.exit(0); }
-  console.error('[bridge] server error:', e && e.stack || e);
-});
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[bridge] dashboard http://127.0.0.1:${PORT}/  (state /api/state)`);
-});
+let httpServer = null;
+function createHttpServer() {
+  const srv = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://127.0.0.1');
+    if (url.pathname === '/api/state') {
+      computeDerived();
+      return sendJson(res, 200, { now: state.now, sim: state.sim, onair: state.onair, simbrief: state.simbrief, report: state.report, derived: state.derived, profiles: PROFILE_LIST.map((p) => p.id) });
+    }
+    if (url.pathname === '/api/refresh-simbrief') { refreshSimbrief(true).finally(() => sendJson(res, 200, { ok: true, simbrief: state.simbrief })); return; }
+    if (url.pathname === '/api/efb-log') {
+      console.log(`[efb] ${url.searchParams.get('s') || ''} ${url.searchParams.get('m') || ''}`.trim());
+      return sendJson(res, 200, { ok: true });
+    }
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      let html = null;
+      try { html = fs.readFileSync(path.join(PUBLIC_DIR, 'index.html')); }
+      catch (_) { if (EMBEDDED_DASHBOARD) html = Buffer.from(EMBEDDED_DASHBOARD); }
+      if (html) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(html); }
+      else { res.writeHead(500); res.end('missing dashboard'); }
+      return;
+    }
+    res.writeHead(404); res.end('not found');
+  });
+  srv.on('error', (e) => {
+    if (e && e.code === 'EADDRINUSE') { console.log(`[bridge] port ${PORT} already in use — a bridge is already running; exiting`); process.exit(0); }
+    console.error('[bridge] server error:', e && e.stack || e);
+  });
+  return srv;
+}
+function startHttp() {
+  if (httpServer) return;
+  httpServer = createHttpServer();
+  httpServer.listen(PORT, '127.0.0.1', () => {
+    console.log(`[bridge] dashboard http://127.0.0.1:${PORT}/  (state /api/state)`);
+  });
+}
+function stopHttp() {
+  if (!httpServer) return;
+  const s = httpServer;
+  httpServer = null;
+  try { if (typeof s.closeAllConnections === 'function') s.closeAllConnections(); s.close(); } catch (_) {}
+  console.log('[bridge] dashboard stopped (no supported aircraft loaded)');
+}
 
 process.on('uncaughtException', (e) => { console.error('[bridge] uncaught:', e && e.stack || e); });
 process.on('unhandledRejection', (e) => { console.error('[bridge] unhandled:', e && e.stack || e); });
 
 if (AUTOSTART) {
-  // Launched by MSFS via EXE.xml: no point outliving the sim.
+  // Launched by MSFS via EXE.xml (invisible: GUI subsystem, no console window).
+  // Exits ~1 min after the sim closes...
   let everConnected = false, lastSeen = Date.now();
   setInterval(() => {
     if (state.sim.connected) { everConnected = true; lastSeen = Date.now(); return; }
@@ -833,4 +870,28 @@ if (AUTOSTART) {
       process.exit(0);
     }
   }, 5000);
+
+  // ...and stays dormant until a supported A2A aircraft is loaded: only then
+  // does the dashboard/API server and the OnAir Companion link come up. Switch
+  // to another aircraft (or the menu) and they are shut down again.
+  let gateActive = null;
+  const gateTick = () => {
+    const active = !!(state.sim.connected && profileFor(state.sim.title));
+    if (active === gateActive) return;
+    gateActive = active;
+    if (active) {
+      console.log(`[bridge] supported aircraft loaded: ${state.sim.title} — starting dashboard + OnAir link`);
+      startHttp();
+      setCompanionEnabled(true);
+    } else {
+      console.log(`[bridge] dormant — waiting for an A2A Comanche/Aerostar (current: ${state.sim.title || 'none'})`);
+      stopHttp();
+      setCompanionEnabled(false);
+    }
+  };
+  setInterval(gateTick, 2000);
+  gateTick();
+} else {
+  // Manual run (node bridge.js / double-click): always serve.
+  startHttp();
 }

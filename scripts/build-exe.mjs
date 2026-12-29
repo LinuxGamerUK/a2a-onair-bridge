@@ -87,4 +87,22 @@ execFileSync(postjectBin, [
   '--sentinel-fuse', 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2',
 ], { stdio: 'inherit' });
 
+// 5. Windows: flip the PE subsystem to GUI so launching it never opens a
+//    console window (the bridge logs to a file with --log / --autostart).
+if (TARGET === 'win') {
+  const b = fs.readFileSync(outExe);
+  const pe = b.readUInt32LE(0x3c);
+  if (b.toString('ascii', 0, 2) === 'MZ' && b.toString('ascii', pe, pe + 4) === 'PE\0\0') {
+    const optOff = pe + 24;
+    const magic = b.readUInt16LE(optOff); // 0x20b = PE32+
+    const subOff = optOff + 68;           // Subsystem (same offset in PE32 and PE32+)
+    const cur = b.readUInt16LE(subOff);
+    b.writeUInt16LE(2, subOff);           // IMAGE_SUBSYSTEM_WINDOWS_GUI
+    fs.writeFileSync(outExe, b);
+    console.log(`PE subsystem ${cur} -> 2 (GUI, no console window; optional header magic 0x${magic.toString(16)})`);
+  } else {
+    console.log('WARNING: could not parse PE header to set GUI subsystem');
+  }
+}
+
 console.log(`built ${path.relative(root, outExe)} (${fs.statSync(outExe).size} bytes) — version ${pkg.version}`);

@@ -49,6 +49,15 @@ Nothing is written to MSFS, OnAir or SimBrief.
 3. Restart MSFS. EFB → app list → **OnAir Loadsheet** (fuel-drop icon).
    Dashboard while it runs: <http://127.0.0.1:8791/>.
 
+The bridge exe is built as a **GUI-subsystem binary — no console window ever
+appears**. The copy MSFS launches via EXE.xml is **dormant until a Comanche or
+Aerostar is loaded**: it only opens the dashboard/API server and the OnAir
+Companion link once a supported aircraft is active, shuts them down again if
+you switch to another aircraft, and exits ~1 min after the sim closes. (It has
+to exist during the sim session to notice the aircraft change — that's the
+SimConnect watch — but with no window and nothing running until an A2A type is
+loaded.)
+
 Uninstall from Settings → Apps → *OnAir A2A Load Sheet Bridge* (removes the
 exe, the EFB package and the EXE.xml entry). Bridge log:
 `%LOCALAPPDATA%\OnAirLoadSheet\bridge.log`.
@@ -85,7 +94,8 @@ Steam → MSFS 2024 → Properties → Launch Options:
 ```
 
 That auto-starts the bridge with the sim (it exits ~1 min after the sim
-closes). The dashboard is still `http://127.0.0.1:8791/`; log is
+closes) and — as on Windows — keeps it dormant until a Comanche/Aerostar is
+loaded. The dashboard is still `http://127.0.0.1:8791/`; log is
 `~/.local/state/onair-loadsheet/bridge.log`. OnAir's token is discovered in
 `~/.config/onair-companion` (or Wine/Proton prefixes; override with
 `ONAIR_COMPANION_DIR`). Full detail, troubleshooting and the "known unknowns"
@@ -221,6 +231,10 @@ via `postject`) and compiles `installer/installer.nsi` with `makensis` into
 
 ## Changelog
 
+- **0.2.2** — no console window (Windows exe built as GUI-subsystem PE; console
+  output goes to the log file); the EXE.xml auto-start instance is now dormant
+  until a Comanche/Aerostar is loaded — dashboard/API + OnAir link only run
+  while a supported aircraft is active; same gating on the Linux wrapper.
 - **0.2.1** — **experimental Linux (Steam/Proton) build**: ELF single-file
   bridge, Linux installer script, SimConnect over TCP (edits `SimConnect.xml`
   port 5111), OnAir token autodiscovery on Linux, Steam Launch Options

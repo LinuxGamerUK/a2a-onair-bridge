@@ -35,7 +35,7 @@ VIAddVersionKey "LegalCopyright" "MIT License - ${COMPANY}"
 
 !define MUI_ABORTWARNING
 !define MUI_WELCOMEPAGE_TITLE "Install ${APPNAME}"
-!define MUI_WELCOMEPAGE_TEXT "Installs two things for Microsoft Flight Simulator 2024:$\r$\n$\r$\n  • the OnAir -> A2A load-sheet bridge (a single exe, no Node needed)$\r$\n  • its default-EFB app (OnAir Loadsheet) into the sim's Community folder$\r$\n$\r$\nIt also adds an auto-start entry to the sim's EXE.xml so the bridge launches with the sim. No admin rights are needed.$\r$\n$\r$\nSupports the A2A Piper PA-24-250 Comanche and the A2A Piper PA-60 Aerostar 600."
+!define MUI_WELCOMEPAGE_TEXT "Installs two things for Microsoft Flight Simulator 2024:$\r$\n$\r$\n  • the OnAir -> A2A load-sheet bridge (a single exe, no Node needed)$\r$\n  • its default-EFB app (OnAir Loadsheet) into the sim's Community folder$\r$\n$\r$\nIt also adds an auto-start entry to the sim's EXE.xml so the bridge launches with the sim — invisibly (no console window) and dormant: it only becomes active while an A2A Piper Comanche or Aerostar is loaded. No admin rights are needed.$\r$\n$\r$\nSupports the A2A Piper PA-24-250 Comanche and the A2A Piper PA-60 Aerostar 600."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES

@@ -42,7 +42,7 @@ const manifest = {
   title: 'OnAir Loadsheet',
   manufacturer: '',
   creator: 'LinuxGamerUK',
-  package_version: '0.2.1',
+  package_version: '0.2.2',
   minimum_game_version: '1.9.37',
   minimum_compatibility_version: '9.35.0.265',
   export_type: 'Community',

@@ -1,6 +1,6 @@
 {
   "name": "onair-loadsheet-efb-app",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "MSFS 2024 EFB app: OnAir -> A2A Comanche / Aerostar load sheet",
   "scripts": {
